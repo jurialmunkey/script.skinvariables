@@ -74,11 +74,10 @@ class ListItemJSONRPC:
         return self.get_listitem()
 
     def get_listitem(self):
-        self._listitem = ListItem(label=self.label, label2=self.label2, path=self.path, offscreen=True)
-        self._listitem.setLabel2(self.label2)
-        self._listitem.setArt(self.artwork)
+        listitem = ListItem(label=self.label, label2=self.label2, path=self.path, offscreen=True)
+        listitem.setLabel2(self.label2)
+        listitem.setArt(self.artwork)
         library = self.library_adapter
-        self._info_tag = library.get_info_tag(self._listitem)
-        library.set_info(self._info_tag, self)
-        self._listitem.setProperties(self.infoproperties)
-        return self._listitem
+        library.set_info(library.get_info_tag(listitem), self)
+        listitem.setProperties(self.infoproperties)
+        return listitem

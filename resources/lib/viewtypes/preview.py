@@ -35,6 +35,40 @@ PREVIEW_ART = {
 }
 
 
+class PreviewListItem:
+    """Values read from a container item before the selector dialog opens. Builds a new ListItem for each list fill.
+
+    Kodi keeps the rendered layout on the ListItem, so lists must not share ListItems and the dialog must not keep them
+    once its lists are filled.
+    """
+
+    def __init__(self, labels, art, infolabels):
+        self.labels = labels
+        self.art = art
+        self.infolabels = infolabels
+
+    def get_listitem(self):
+        listitem = ListItem(**self.labels, offscreen=True)
+        listitem.setArt(self.art)
+        ListItemInfoTag(listitem, 'video', type_check=True).set_info(self.infolabels)
+        return listitem
+
+
+class PreviewFolderListItem(PreviewListItem):
+    """Values of the focused item. Also keeps the folder path of folders."""
+
+    def __init__(self, labels, art, infolabels, folderpath):
+        super().__init__(labels, art, infolabels)
+        self.folderpath = folderpath
+
+    def get_listitem(self):
+        listitem = super().get_listitem()
+        if self.folderpath:
+            listitem.setPath(self.folderpath)
+            listitem.setIsFolder(True)
+        return listitem
+
+
 class PreviewContainerItem:
     """Item at an offset from the focused item in the container of the window under the selector dialog."""
 
@@ -91,12 +125,13 @@ class PreviewContainerItem:
         }
         return {f'{PREVIEW_PROPERTY_PREFIX}.{name}': value for name, value in values.items() if value}
 
-    def get_listitem(self):
-        """New ListItem for each list. Kodi keeps the rendered layout on the item, so lists must not share items."""
-        listitem = ListItem(**self.labels, offscreen=True)
-        listitem.setArt(self.art)
-        ListItemInfoTag(listitem, 'video', type_check=True).set_info(self.infolabels)
-        return listitem
+    @cached_property
+    def preview(self):
+        """Values for the preview lists, read from the container when first used."""
+        return self.get_preview()
+
+    def get_preview(self):
+        return PreviewListItem(self.labels, self.art, self.infolabels)
 
 
 class PreviewFocusedItem(PreviewContainerItem):
@@ -127,12 +162,8 @@ class PreviewFocusedItem(PreviewContainerItem):
             properties[f'{PREVIEW_PROPERTY_PREFIX}.FolderPath'] = self.folderpath
         return properties
 
-    def get_listitem(self):
-        listitem = super().get_listitem()
-        if self.folderpath:
-            listitem.setPath(self.folderpath)
-            listitem.setIsFolder(True)
-        return listitem
+    def get_preview(self):
+        return PreviewFolderListItem(self.labels, self.art, self.infolabels, self.folderpath)
 
 
 class PreviewContainer:
@@ -159,7 +190,11 @@ class PreviewContainer:
 
 
 class ViewTypesPreviews:
-    """Preview ListItems by list id for the skin lists with viewtype ids, limited per list, and the focused list."""
+    """Preview values by list id for the skin lists with viewtype ids, limited per list, and the focused list.
+
+    Values are read when the previews are first used, before the dialog opens. They are kept rather than ListItems so
+    the dialog builds new ListItems each time it fills its lists, which leaves the lists their only owners.
+    """
 
     def __init__(self, limits, focused_list=False):
         self.limits = limits
@@ -180,24 +215,24 @@ class ViewTypesPreviews:
         return PreviewContainer(max(self.limits.values(), default=0))
 
     @cached_property
-    def view_previews(self):
-        return self.get_view_previews()
+    def view_items(self):
+        return self.get_view_items()
 
-    def get_view_previews(self):
+    def get_view_items(self):
         return {
-            view_id: tuple(item.get_listitem() for item in self.container.items[:limit])
+            view_id: tuple(item.preview for item in self.container.items[:limit])
             for view_id, limit in self.limits.items()
         }
 
     @cached_property
-    def focused_listitems(self):
+    def focused_items(self):
         """Copy of the focused item. An empty container leaves the focused list empty."""
-        return self.get_focused_listitems()
+        return self.get_focused_items()
 
-    def get_focused_listitems(self):
+    def get_focused_items(self):
         if not self.container.numallitems:
             return ()
-        return (self.focused_item.get_listitem(),)
+        return (self.focused_item.preview,)
 
     @cached_property
     def focused_previews(self):
@@ -206,11 +241,11 @@ class ViewTypesPreviews:
     def get_focused_previews(self):
         if not self.focused_list:
             return {}
-        return {FOCUSED_LIST_ID: self.focused_listitems}
+        return {FOCUSED_LIST_ID: self.focused_items}
 
     @cached_property
     def previews(self):
         return self.get_previews()
 
     def get_previews(self):
-        return {**self.view_previews, **self.focused_previews}
+        return {**self.view_items, **self.focused_previews}

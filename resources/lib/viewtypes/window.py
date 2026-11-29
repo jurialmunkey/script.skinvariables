@@ -157,8 +157,9 @@ class ViewTypesDialog(ScriptDialog):
         return self.layout.controls
 
     def fill_previews(self):
-        for view_id, listitems in self.previews.items():
-            self.getControl(int(view_id)).addItems(list(listitems))
+        # New ListItems for each fill so the lists own them and none are left to free after the dialog is deleted.
+        for view_id, items in self.previews.items():
+            self.getControl(int(view_id)).addItems([item.get_listitem() for item in items])
 
     def onInit(self):
         self.fill_previews()
