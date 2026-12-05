@@ -91,9 +91,9 @@ class EditingMethods:
         a = Dialog().yesnocustom(
             heading=get_localized(15217),
             message=path,
-            yeslabel='Edit',
-            nolabel='Browse',
-            customlabel='Cancel',
+            yeslabel=get_localized(21435),  # Edit
+            nolabel=get_localized(1024),  # Browse
+            customlabel=get_localized(222),  # Cancel
         )
         if a == 2 or a == -1:
             return
