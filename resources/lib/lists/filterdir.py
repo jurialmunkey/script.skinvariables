@@ -20,13 +20,13 @@ class ListGetFilterFiles(ContainerDirectory):
     def get_file_item(self, filename):
         editpath = f'{self.basepath}?info=set_filter_dir&filepath={self.folderpath}{filename}'
         itempath = f'{self.basepath}?info=get_params_file&path={self.folderpath}{filename}'
-        listitem = ListItem(label=filename, path=itempath)
+        listitem = ListItem(label=filename, path=itempath, offscreen=True)
         listitem.addContextMenuItems([(get_localized(32094), f'RunPlugin({editpath})')])
         return (itempath, listitem, True)
 
     def get_new_item(self):
         path = f'{self.basepath}?info=set_filter_dir'
-        return (path, ListItem(label=f'{get_localized(32095)}...', path=path), True)
+        return (path, ListItem(label=f'{get_localized(32095)}...', path=path, offscreen=True), True)
 
     def get_directory(self, filepath=None, **kwargs):
         from resources.lib.shortcuts.futils import get_files_in_folder
