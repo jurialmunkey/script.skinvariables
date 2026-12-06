@@ -62,6 +62,9 @@ class Plugin():
         'get_selected_item': {
             'module_name': 'resources.lib.lists.koditools.selected',
             'import_attr': 'ListGetSelectedItem'},
+        'get_first_position': {
+            'module_name': 'resources.lib.lists.koditools.position',
+            'import_attr': 'ListGetFirstPosition'},
         'get_dummy_item': {
             'module_name': 'resources.lib.lists.koditools.dummyitem',
             'import_attr': 'ListGetDummyItem'},

@@ -26,7 +26,8 @@ provider-name="jurialmunkey">
   <disclaimer lang="fr_FR">Pour les skinners</disclaimer>
   <disclaimer lang="sv_SE">För de som bygger skal</disclaimer>
   <license>GPL-3.0-or-later</license>
-  <news>- Add get_dummy_item plugin list for previewing video infolabels and stream details
+  <news>- Add get_first_position plugin list to find the absolute position of the first filtered container item
+- Add get_dummy_item plugin list for previewing video infolabels and stream details
 - Add plugin and core context menu items to multisearch results
 - Add slider ruler routes to draw and label player delay offsets
 - Add range_start and range_end properties to divisor stats items
