@@ -149,7 +149,7 @@ class ViewTypesPluginView:
 
 
 class ViewTypesPluginWindowView(ViewTypesPluginView):
-    """Selects the viewtype in a scripted dialog. Uses the select dialog when the skin has no dialog template."""
+    """Selects the viewtype in a scripted dialog. Uses the select dialog when the skin has no dialog window file."""
 
     @cached_property
     def configured_groups(self):
@@ -176,7 +176,7 @@ class ViewTypesPluginWindowView(ViewTypesPluginView):
         return self.get_controller()
 
     def get_controller(self):
-        return ViewTypesWindowController(self.layout, tuple(self.viewtypes_obj.viewtypes))
+        return ViewTypesWindowController(self.layout)
 
     def select(self):
         if not self.controller.available:

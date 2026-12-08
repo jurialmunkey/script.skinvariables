@@ -1,27 +1,25 @@
 # -*- coding: utf-8 -*-
 # License: GPL v.3 https://www.gnu.org/copyleft/gpl.html
+from xbmcgui import ListItem
 from jurialmunkey.ftools import cached_property
-from resources.lib.scriptwindow.items import ScriptWindowItem
+from resources.lib.viewtypes.items import ViewTypesGroup
 
+
+VIEW_LIST_ID = 6
+GROUP_LIST_ID = 3
 
 PROPERTY_PREFIX = 'SkinVariables.ViewTypes'
-NAME_PROPERTY = f'{PROPERTY_PREFIX}.Name'
-SCREENSHOT_PROPERTY = f'{PROPERTY_PREFIX}.Screenshot'
-VIEWID_PROPERTY = f'{PROPERTY_PREFIX}.ViewID'
-TOTAL_PROPERTY = f'{PROPERTY_PREFIX}.Total'
 HEADER_PROPERTY = f'{PROPERTY_PREFIX}.Header'
-GROUP_PROPERTY_PREFIX = f'{PROPERTY_PREFIX}.Group'
-
-GROUP_ID_START = -100000
-VIEW_ID_START = -200000
+CURRENT_VIEWID_PROPERTY = f'{PROPERTY_PREFIX}.Current.ViewID'
+CURRENT_LABEL_PROPERTY = f'{PROPERTY_PREFIX}.Current.Label'
 
 
-class ViewTypesWindowItem(ScriptWindowItem):
-    """Button generated in the selector dialog for a viewtype or a group of viewtypes."""
+class ViewTypesWindowListItem:
+    """Values for an item of a list in the selector dialog. Builds a new ListItem for each list fill."""
 
-    def __init__(self, source, rank):
+    def __init__(self, source, current_viewid):
         self.source = source
-        self.rank = rank
+        self.current_viewid = current_viewid
 
     @property
     def name(self):
@@ -31,226 +29,145 @@ class ViewTypesWindowItem(ScriptWindowItem):
     def icon(self):
         return self.source.icon
 
-    @property
-    def view_id(self):
-        """Viewtype of the button. Empty for group buttons so focusing them clears the property."""
-        return ''
+    @cached_property
+    def is_current(self):
+        return self.get_is_current()
+
+    def get_is_current(self):
+        raise NotImplementedError
 
     @cached_property
-    def focus_properties(self):
-        return self.get_focus_properties()
+    def properties(self):
+        return self.get_properties()
 
-    def get_focus_properties(self):
-        return {NAME_PROPERTY: self.name, SCREENSHOT_PROPERTY: self.icon, VIEWID_PROPERTY: self.view_id}
+    def get_properties(self):
+        return {'IsCurrent': str(self.is_current).lower()}
 
-    def get_values(self):
-        return {'label': self.name}
+    def get_listitem(self):
+        listitem = ListItem(label=self.name, offscreen=True)
+        listitem.setArt({'icon': self.icon, 'thumb': self.icon})
+        listitem.setProperties(self.properties)
+        listitem.select(self.is_current)
+        return listitem
 
-    def onfocus(self, window):
-        window.set_properties(self.focus_properties)
 
+class ViewTypesWindowView(ViewTypesWindowListItem):
+    """Item of the view list for a viewtype shown under a group."""
 
-class ViewTypesWindowView(ViewTypesWindowItem):
-    control_id_start = VIEW_ID_START
-    template = 'view'
-
-    def __init__(self, source, rank, current_viewid):
-        super().__init__(source, rank)
-        self.current_viewid = current_viewid
+    def __init__(self, source, current_viewid, group):
+        super().__init__(source, current_viewid)
+        self.group = group
 
     @property
     def view_id(self):
         return self.source.view_id
 
-    @cached_property
-    def is_current(self):
+    def get_is_current(self):
         return self.view_id == self.current_viewid
 
-    def get_overrides(self):
-        return super().get_overrides() + [('selected', str(self.is_current).lower(), {})]
-
-    def onclick(self, window):
-        window.select(self)
-
-
-class ViewTypesWindowGroupedView(ViewTypesWindowView):
-    """Viewtype button in a group. The group decides when the button is shown."""
-
-    def __init__(self, source, rank, current_viewid, group):
-        super().__init__(source, rank, current_viewid)
-        self.group = group
-
-    def get_overrides(self):
-        return super().get_overrides() + self.group.view_overrides
+    def get_properties(self):
+        return {
+            **super().get_properties(),
+            'ViewID': self.view_id,
+            'Group': self.group.name,
+            'GroupID': self.group.key,
+        }
 
 
-class ViewTypesWindowGroup(ViewTypesWindowItem):
-    control_id_start = GROUP_ID_START
-    template = 'group'
-
-    @cached_property
-    def property_prefix(self):
-        return f'{GROUP_PROPERTY_PREFIX}.{self.rank}'
-
-    @cached_property
-    def expanded_property(self):
-        return f'{self.property_prefix}.Expanded'
-
-    @cached_property
-    def total_property(self):
-        return f'{self.property_prefix}.Total'
-
-    @cached_property
-    def expanded_condition(self):
-        return f'String.IsEqual(Window.Property({self.expanded_property}),True)'
-
-    @cached_property
-    def total(self):
-        return len(self.source.items)
-
-    @cached_property
-    def state_overrides(self):
-        return self.get_state_overrides()
-
-    def get_state_overrides(self):
-        # The radiobutton shows whether the group is expanded rather than toggling its own state when clicked.
-        return [('selected', self.expanded_condition, {})]
-
-    @cached_property
-    def view_overrides(self):
-        """Overrides for the viewtype buttons of the group. They are shown while the group is expanded."""
-        return self.get_view_overrides()
-
-    def get_view_overrides(self):
-        return [('visible', self.expanded_condition, {})]
-
-    def get_overrides(self):
-        return super().get_overrides() + self.state_overrides
-
-    def onclick(self, window):
-        window.toggle_group(self)
-
-
-class ViewTypesWindowGroupLabel(ViewTypesWindowGroup):
-    """Label heading a group that is always expanded so its viewtype buttons are always shown."""
-
-    template = 'label'
-
-    def get_state_overrides(self):
-        return []
-
-    def get_view_overrides(self):
-        return []
-
-    def onclick(self, window):
-        pass
-
-
-class ViewTypesGroupState:
-    """Expands and collapses groups by setting the window property that their viewtype buttons are visible with."""
-
-    def __init__(self, groups):
-        self.groups = groups
-
-    @staticmethod
-    def is_expanded(window, group):
-        return window.getProperty(group.expanded_property) == 'True'
-
-    @staticmethod
-    def collapse(window, group):
-        window.clearProperty(group.expanded_property)
-
-    def expand(self, window, group):
-        window.setProperty(group.expanded_property, 'True')
-
-    def toggle(self, window, group):
-        if self.is_expanded(window, group):
-            return self.collapse(window, group)
-        return self.expand(window, group)
-
-
-class ExclusiveGroupState(ViewTypesGroupState):
-    """Only one group is expanded at a time so expanding a group collapses the others."""
-
-    def expand(self, window, group):
-        for other in self.groups:
-            self.collapse(window, other)
-        super().expand(window, group)
-
-
-class ViewTypesWindowLayout:
-    """Viewtype buttons in the order they are shown in the selector dialog."""
-
-    def __init__(self, items, current_viewid, header=''):
-        self.items = items
-        self.current_viewid = current_viewid
-        self.header = header
+class ViewTypesWindowGroup(ViewTypesWindowListItem):
+    """Item of the group list. Its views fill the view list while it is selected."""
 
     @cached_property
     def views(self):
         return self.get_views()
 
     def get_views(self):
-        return tuple(ViewTypesWindowView(item, rank, self.current_viewid) for rank, item in enumerate(self.items))
+        return tuple(ViewTypesWindowView(item, self.current_viewid, self.source) for item in self.source.items)
+
+    def get_is_current(self):
+        return any(view.is_current for view in self.views)
 
     @cached_property
-    def ordered_items(self):
-        return self.get_ordered_items()
+    def start_position(self):
+        """Position of the current view in the view list, or else the first view."""
+        return self.get_start_position()
 
-    def get_ordered_items(self):
-        return self.views
-
-    @cached_property
-    def controls(self):
-        return self.get_controls()
-
-    def get_controls(self):
-        return {item.control_id: item for item in self.ordered_items}
-
-    @cached_property
-    def current_view(self):
-        return self.get_current_view()
-
-    def get_current_view(self):
-        return next((view for view in self.views if view.is_current), None)
-
-    @cached_property
-    def focus_item(self):
-        """Button focused when the dialog opens. The current viewtype or else the first button."""
-        return self.get_focus_item()
-
-    def get_focus_item(self):
-        return self.current_view or self.ordered_items[0]
-
-    @cached_property
-    def total(self):
-        return self.get_total()
-
-    def get_total(self):
-        return len({view.view_id for view in self.views})
-
-    @cached_property
-    def properties(self):
-        """Window properties set when the dialog opens."""
-        return self.get_properties()
+    def get_start_position(self):
+        return next((position for position, view in enumerate(self.views) if view.is_current), 0)
 
     def get_properties(self):
-        properties = {TOTAL_PROPERTY: str(self.total), HEADER_PROPERTY: self.header}
-        properties.update(self.focus_item.focus_properties)
-        return properties
+        return {
+            **super().get_properties(),
+            'GroupID': self.source.key,
+            'Total': str(len(self.views)),
+        }
 
 
-class ViewTypesWindowGroupedLayout(ViewTypesWindowLayout):
-    """Group buttons each followed by the viewtype buttons that are shown while the group is expanded.
+class ViewTypesListControl:
+    """List of the selector dialog. Filled with a new ListItem for each item."""
 
-    All groups start collapsed with the first group button focused.
-    """
+    control_id = None
 
-    group_class = ViewTypesWindowGroup
-    group_state_class = ViewTypesGroupState
+    def get_control(self, window):
+        return window.getControl(self.control_id)
+
+    def fill(self, window, items):
+        control = self.get_control(window)
+        control.reset()
+        control.addItems([item.get_listitem() for item in items])
+
+    def select(self, window, position):
+        self.get_control(window).selectItem(position)
+
+    def get_selected_position(self, window):
+        """Position of the selected item. Below zero while the list is empty."""
+        return self.get_control(window).getSelectedPosition()
+
+    def onfocus(self, window):
+        pass
+
+    def onclick(self, window):
+        pass
+
+    def onaction(self, window):
+        pass
+
+
+class ViewListControl(ViewTypesListControl):
+    """List of the views of the shown group. Clicking a view chooses it."""
+
+    control_id = VIEW_LIST_ID
+
+    def onclick(self, window):
+        window.choose_view(self.get_selected_position(window))
+
+
+class GroupListControl(ViewTypesListControl):
+    """List of the groups. Focusing it or moving its selection shows the views of the selected group."""
+
+    control_id = GROUP_LIST_ID
+
+    def onfocus(self, window):
+        window.show_group(self.get_selected_position(window))
+
+    def onclick(self, window):
+        window.setFocusId(VIEW_LIST_ID)
+
+    def onaction(self, window):
+        # Kodi moves the list selection before passing the action to the script.
+        window.show_group(self.get_selected_position(window))
+
+
+NO_CONTROL = ViewTypesListControl()
+
+
+class ViewTypesWindowLayout:
+    """Every view in the view list under one unnamed group. The window has no group list."""
 
     def __init__(self, items, current_viewid, header='', configured_groups=()):
-        super().__init__(items, current_viewid, header)
+        self.items = items
+        self.current_viewid = current_viewid
+        self.header = header
         self.configured_groups = configured_groups
 
     @cached_property
@@ -258,73 +175,84 @@ class ViewTypesWindowGroupedLayout(ViewTypesWindowLayout):
         return self.get_groups()
 
     def get_groups(self):
-        return tuple(self.group_class(group, rank) for rank, group in enumerate(self.configured_groups))
+        return (ViewTypesWindowGroup(ViewTypesGroup('', self.items), self.current_viewid),)
 
     @cached_property
-    def group_views(self):
-        """Viewtype buttons by group. A viewtype in several groups gets a button in each group."""
-        return self.get_group_views()
-
-    def get_group_views(self):
-        pairs = [(group, item) for group in self.groups for item in group.source.items]
-        views = [
-            ViewTypesWindowGroupedView(item, rank, self.current_viewid, group)
-            for rank, (group, item) in enumerate(pairs)
-        ]
-        return {group: tuple(view for view in views if view.group is group) for group in self.groups}
+    def views(self):
+        return self.get_views()
 
     def get_views(self):
-        return tuple(view for views in self.group_views.values() for view in views)
-
-    def get_ordered_items(self):
-        return tuple(item for group in self.groups for item in (group, *self.group_views[group]))
+        return tuple(view for group in self.groups for view in group.views)
 
     @cached_property
-    def group_state(self):
-        return self.get_group_state()
+    def start_position(self):
+        """Position of the group with the current view, or else the first group."""
+        return self.get_start_position()
 
-    def get_group_state(self):
-        return self.group_state_class(self.groups)
+    def get_start_position(self):
+        return next((position for position, group in enumerate(self.groups) if group.is_current), 0)
 
-    def get_focus_item(self):
-        return self.groups[0]
+    @cached_property
+    def current_label(self):
+        return self.get_current_label()
+
+    def get_current_label(self):
+        return next((view.name for view in self.views if view.is_current), '')
+
+    @cached_property
+    def view_list(self):
+        return ViewListControl()
+
+    @cached_property
+    def controls(self):
+        """Lists of the window by control id."""
+        return self.get_controls()
+
+    def get_controls(self):
+        return {VIEW_LIST_ID: self.view_list}
+
+    @cached_property
+    def properties(self):
+        """Window properties set when the dialog opens."""
+        return self.get_properties()
 
     def get_properties(self):
-        properties = super().get_properties()
-        properties.update({group.total_property: str(group.total) for group in self.groups})
-        return properties
+        return {
+            HEADER_PROPERTY: self.header,
+            CURRENT_VIEWID_PROPERTY: self.current_viewid or '',
+            CURRENT_LABEL_PROPERTY: self.current_label,
+        }
+
+    def show_groups(self, window):
+        pass
 
 
-class ViewTypesWindowExclusiveLayout(ViewTypesWindowGroupedLayout):
-    """Only one group is expanded at a time. All groups start collapsed with the first group button focused."""
+class ViewTypesWindowGroupedLayout(ViewTypesWindowLayout):
+    """Configured groups in the group list. The view list shows the views of the selected group."""
 
-    group_state_class = ExclusiveGroupState
+    def get_groups(self):
+        return tuple(ViewTypesWindowGroup(group, self.current_viewid) for group in self.configured_groups)
 
+    @cached_property
+    def group_list(self):
+        return GroupListControl()
 
-class ViewTypesWindowExpandedLayout(ViewTypesWindowGroupedLayout):
-    """Group labels each followed by the viewtype buttons of the group, which are always shown."""
+    def get_controls(self):
+        return {**super().get_controls(), GROUP_LIST_ID: self.group_list}
 
-    group_class = ViewTypesWindowGroupLabel
-
-    def get_focus_item(self):
-        # Labels cannot be focused so the first viewtype button is focused when no viewtype is current.
-        return self.current_view or self.views[0]
-
-    def get_properties(self):
-        properties = super().get_properties()
-        properties.update({group.expanded_property: 'True' for group in self.groups})
-        return properties
+    def show_groups(self, window):
+        self.group_list.fill(window, self.groups)
+        self.group_list.select(window, self.start_position)
 
 
-# Layouts by the groups option. Groups expand and collapse independently when the option is not given.
+# Layouts by the groups param. Every view is shown in one list when the param is not given.
 GROUP_LAYOUT_CLASSES = {
-    'exclusive': ViewTypesWindowExclusiveLayout,
-    'expanded': ViewTypesWindowExpandedLayout,
+    'list': ViewTypesWindowGroupedLayout,
 }
 
 
 def get_viewtypes_window_layout(items, current_viewid, header='', configured_groups=(), group_mode=None):
     if not configured_groups:
         return ViewTypesWindowLayout(items, current_viewid, header)
-    layout_class = GROUP_LAYOUT_CLASSES.get(group_mode, ViewTypesWindowGroupedLayout)
+    layout_class = GROUP_LAYOUT_CLASSES.get(group_mode, ViewTypesWindowLayout)
     return layout_class(items, current_viewid, header, configured_groups)
