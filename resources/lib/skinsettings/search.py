@@ -356,7 +356,7 @@ class MixedSearch(GlobalSearch):
 
     def toggle_scope(self, window):
         window.setProperty(SCOPE_PROPERTY, self.get_scope(window).toggle_value)
-        self.onchangesearch(window)
+        window.change_search()
 
     def get_shown_condition(self, item):
         results_condition = f'[{self.search_category.condition}] | [{item.category.condition} + {self.local_condition}]'
@@ -587,7 +587,8 @@ class SettingsTags(SettingsVisibility):
     def get_tag_settings(self):
         if not self.search.terms:
             return self.settings
-        return [setting for setting in self.settings if self.is_visible(setting.visible)]
+        # Settings of every group in view count, including groups that a group list does not show.
+        return [setting for setting in self.settings if self.is_visible(setting.available)]
 
     @cached_property
     def tags(self):

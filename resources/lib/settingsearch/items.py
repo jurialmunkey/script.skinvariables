@@ -37,7 +37,7 @@ class SettingHeading(SettingsLabel):
     def get_order(self):
         return (self.rank,)
 
-    def get_visible_conditions(self):
+    def get_available_conditions(self):
         # Headings show while one of their settings matches the search and is visible.
         return [self.shown_condition, self.settings_condition]
 

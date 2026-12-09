@@ -163,14 +163,22 @@ class SettingsListItem(DefinitionItem):
         return self.search.get_shown_condition(self)
 
     @cached_property
+    def available(self):
+        """Condition for the item to show while the settings list every group."""
+        return self.get_available()
+
+    def get_available_conditions(self):
+        return [self.shown_condition] + ([self.meta['visible']] if 'visible' in self.meta else [])
+
+    def get_available(self):
+        return ' + '.join(f'[{condition}]' for condition in self.get_available_conditions())
+
+    @cached_property
     def visible(self):
         return self.get_visible()
 
-    def get_visible_conditions(self):
-        return [self.shown_condition] + ([self.meta['visible']] if 'visible' in self.meta else [])
-
     def get_visible(self):
-        return ' + '.join(f'[{condition}]' for condition in self.get_visible_conditions())
+        return self.available
 
     def get_overrides(self):
         return super().get_overrides() + [('visible', self.visible, {})]
@@ -191,10 +199,11 @@ class SettingsLabel(SettingsListItem):
         return self.get_settings_condition()
 
     def get_settings_condition(self):
-        return ' | '.join(f'[{setting.visible}]' for setting in self.settings) or 'false'
+        # Labels are available while any of their settings are, whichever group the settings show.
+        return ' | '.join(f'[{setting.available}]' for setting in self.settings) or 'false'
 
-    def get_visible_conditions(self):
-        return super().get_visible_conditions() + [self.settings_condition]
+    def get_available_conditions(self):
+        return super().get_available_conditions() + [self.settings_condition]
 
 
 def link_settings(settings):
@@ -211,6 +220,10 @@ class SkinSettingsGroup(SettingsLabel):
     @property
     def category(self):
         return self.parent
+
+    def get_setting_visible(self, setting):
+        """Visible condition of a setting in the group."""
+        return setting.available
 
 
 class SkinSetting(SettingsListItem):
@@ -242,6 +255,9 @@ class SkinSetting(SettingsListItem):
     @property
     def search_text(self):
         return ' '.join((self.label_text, self.group.label_text, self.description_text, *self.tag_texts)).lower()
+
+    def get_visible(self):
+        return self.group.get_setting_visible(self)
 
     @cached_property
     def focusable_condition(self):

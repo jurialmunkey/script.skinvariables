@@ -1,0 +1,134 @@
+# -*- coding: utf-8 -*-
+# License: GPL v.3 https://www.gnu.org/copyleft/gpl.html
+from xbmcgui import ListItem
+from jurialmunkey.ftools import cached_property
+from resources.lib.skinsettings.items import PROPERTY_PREFIX, SkinSettingsGroup
+from resources.lib.skinsettings.search import SettingsVisibility
+
+
+GROUP_LIST_ID = 4
+SETTINGS_LIST_ID = 5
+GROUP_PROPERTY = f'{PROPERTY_PREFIX}.Group'
+GROUP_OPEN_PROPERTY = f'{PROPERTY_PREFIX}.GroupOpen'
+
+
+class ListedGroup(SkinSettingsGroup):
+    """Group listed in the group list rather than labelled in the settings list. Its settings show while selected."""
+
+    @property
+    def icon(self):
+        """Icon of the group's item in the group list."""
+        return str(self.meta.get('icon', ''))
+
+    @cached_property
+    def selected_condition(self):
+        return self.get_selected_condition()
+
+    def get_selected_condition(self):
+        return f'String.IsEqual(Window.Property({GROUP_PROPERTY}),{self.key})'
+
+    def get_setting_visible(self, setting):
+        return f'[{setting.available}] + [{self.selected_condition}]'
+
+
+class GroupInView:
+    """Item of the group list for a group with its settings in the current view, whichever group is selected.
+
+    Equal to another item of the same group with the same settings so the list is only filled again when either
+    changes.
+    """
+
+    separator = ' / '
+
+    def __init__(self, group, settings):
+        self.group = group
+        self.settings = settings
+
+    def __eq__(self, other):
+        return (self.group, self.settings) == (other.group, other.settings)
+
+    @property
+    def key(self):
+        return self.group.key
+
+    @property
+    def description(self):
+        return self.group.description
+
+    @cached_property
+    def label2(self):
+        """Labels of the settings in view."""
+        return self.get_label2()
+
+    def get_label2(self):
+        return self.separator.join(setting.label_text for setting in self.settings)
+
+    @cached_property
+    def listitem_properties(self):
+        return self.get_listitem_properties()
+
+    def get_listitem_properties(self):
+        return {
+            'Key': self.group.key,
+            'Category': self.group.category.key,
+            'CategoryLabel': self.group.category.label_text,
+            'Description': self.group.description_text,
+        }
+
+    def get_listitem(self):
+        listitem = ListItem(label=self.group.label_text, label2=self.label2, offscreen=True)
+        listitem.setArt({'icon': self.group.icon})
+        listitem.setProperties(self.listitem_properties)
+        return listitem
+
+
+class AvailableGroups(SettingsVisibility):
+    """Groups with settings in the current view, whichever group is selected. Checks groups in place of settings."""
+
+    def get_group_in_view(self, group):
+        return GroupInView(group, tuple(setting for setting in group.settings if self.is_visible(setting.available)))
+
+    @cached_property
+    def groups(self):
+        return self.get_groups()
+
+    def get_groups(self):
+        return tuple(
+            self.get_group_in_view(group)
+            for group in self.settings
+            if self.is_visible(group.visible)
+        )
+
+
+class GroupListControl:
+    """List placed by the skin that the window fills with the groups in view. Shows the settings of the selected one."""
+
+    control_id = GROUP_LIST_ID
+
+    def get_control(self, window):
+        return window.getControl(self.control_id)
+
+    def fill(self, window, groups):
+        control = self.get_control(window)
+        control.reset()
+        control.addItems([group.get_listitem() for group in groups])
+
+    def select(self, window, position):
+        self.get_control(window).selectItem(position)
+
+    def get_selected_position(self, window):
+        """Position of the selected item. Below zero while the list is empty."""
+        return self.get_control(window).getSelectedPosition()
+
+    def onfocus(self, window):
+        window.show_group(self.get_selected_position(window))
+
+    def onclick(self, window):
+        window.open_group()
+
+    def onselect(self, window):
+        pass
+
+    def onaction(self, window):
+        # Kodi moves the list selection before passing the action to the script.
+        window.show_group(self.get_selected_position(window))

@@ -2,7 +2,14 @@
 # License: GPL v.3 https://www.gnu.org/copyleft/gpl.html
 import xbmcgui
 from jurialmunkey.ftools import cached_property
-from resources.lib.scriptwindow.window import ScriptWindow, ScriptWindowMixin
+from resources.lib.scriptwindow.window import CLOSE_ACTIONS, ScriptWindow, ScriptWindowMixin
+from resources.lib.skinsettings.grouplist import (
+    GROUP_LIST_ID,
+    GROUP_OPEN_PROPERTY,
+    GROUP_PROPERTY,
+    SETTINGS_LIST_ID,
+    AvailableGroups,
+)
 from resources.lib.skinsettings.items import CATEGORY_LABEL_PROPERTY, CATEGORY_PROPERTY
 from resources.lib.skinsettings.search import SettingsSearch, SettingsTags, SettingsViewBounds
 from resources.lib.skinsettings.state import SavedViewState
@@ -53,11 +60,15 @@ class SettingsWindowMixin(ScriptWindowMixin):
     def set_search(self, query):
         self.search_query = query
         self.update_search()
-        self.definition.search.onchangesearch(self)
+        self.change_search()
 
     def set_tag(self, tag):
         self.search_tag = tag
         self.update_search()
+        self.change_search()
+
+    def change_search(self):
+        """React to a new search, tag or search scope."""
         self.definition.search.onchangesearch(self)
 
     def clear_search(self):
@@ -98,6 +109,10 @@ class SettingsWindowMixin(ScriptWindowMixin):
     def set_view_bounds(self):
         self.set_properties(SettingsViewBounds(self.view_settings, self.window_id).properties)
 
+    def change_view(self):
+        """Update the window after the settings in view can have changed."""
+        self.definition.search.onchangeview(self)
+
     def onInit(self):
         self.refresh_settings()
         self.view_state.apply(self)
@@ -106,12 +121,12 @@ class SettingsWindowMixin(ScriptWindowMixin):
         # Settings can change while a dialog opened by a click is shown so moving focus also refreshes the view.
         super().onFocus(control_id)
         self.refresh_settings()
-        self.definition.search.onchangeview(self)
+        self.change_view()
 
     def onClick(self, control_id):
         # Clicks change the search text or skin settings that the settings visibility can depend on.
         super().onClick(control_id)
-        self.definition.search.onchangeview(self)
+        self.change_view()
 
     def onAction(self, action):
         # Kodi sends no click for some controls when select is pressed, such as sliders, so items receive it here.
@@ -141,7 +156,7 @@ class SkinSettingsWindow(SettingsWindowMixin, ScriptWindow):
             return
         self.set_properties(self.get_category_properties(key))
         self.definition.search.onchangecategory(self)
-        self.definition.search.onchangeview(self)
+        self.change_view()
 
     @property
     def settings_search(self):
@@ -152,12 +167,16 @@ class SkinSettingsWindow(SettingsWindowMixin, ScriptWindow):
         self.set_properties({**properties, **self.get_category_properties(category)})
         self.restore_search(query, tag)
 
+    def get_state_properties(self):
+        """Window properties of the view that a saved view restores."""
+        return self.definition.search.get_state_properties(self)
+
     def get_saved_view(self, focus_id):
         return SavedViewState(
             self.category,
             self.search_query,
             self.search_tag,
-            self.definition.search.get_state_properties(self),
+            self.get_state_properties(),
             focus_id,
         )
 
@@ -175,4 +194,126 @@ class SkinSettingsWindow(SettingsWindowMixin, ScriptWindow):
         # Sliders run their actions when select is pressed rather than when clicked.
         if action.getId() == xbmcgui.ACTION_SELECT_ITEM:
             self.save_view(self.getFocusId())
+        super().onAction(action)
+
+
+class SkinSettingsGroupListWindow(SkinSettingsWindow):
+    """Settings window that lists the groups in view in a group list. Only the settings of the selected group show.
+
+    The group list is filled again only when the groups in view or their settings in view change. The selected group
+    stays selected while it is in view, otherwise the first group is selected.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Groups in view with their settings in view, in the order the group list shows them.
+        self.listed_groups = ()
+
+    @property
+    def group_list(self):
+        return self.definition.group_list
+
+    @property
+    def group(self):
+        """Key of the selected group."""
+        return self.getProperty(GROUP_PROPERTY)
+
+    def get_available_groups(self):
+        return AvailableGroups(self.definition.ordered_groups, self.window_id).groups
+
+    def get_group_position(self, groups):
+        """Position of the selected group among the groups, or else of the first group."""
+        return next((position for position, group in enumerate(groups) if group.key == self.group), 0)
+
+    def list_groups(self, groups):
+        position = self.get_group_position(groups)
+        self.listed_groups = groups
+        self.group_list.fill(self, groups)
+        self.group_list.select(self, position)
+        self.setProperty(GROUP_PROPERTY, groups[position].key if groups else '')
+
+    def update_groups(self):
+        groups = self.get_available_groups()
+        if groups == self.listed_groups:
+            return
+        self.list_groups(groups)
+
+    def show_group(self, position):
+        """Show the settings of the group at the position in the group list. Below zero while the list is empty."""
+        if position < 0:
+            return
+        group = self.listed_groups[position]
+        self.set_description(group.description)
+        if group.key == self.group:
+            return
+        self.setProperty(GROUP_PROPERTY, group.key)
+        self.change_view()
+
+    def open_group(self):
+        """Move to the settings of the selected group."""
+        self.setFocusId(SETTINGS_LIST_ID)
+
+    def change_view(self):
+        # The selected group decides which settings are in view so it is updated before the search reacts to them.
+        self.update_groups()
+        super().change_view()
+
+    def get_state_properties(self):
+        return {**super().get_state_properties(), GROUP_PROPERTY: self.group}
+
+    def onInit(self):
+        # Kodi keeps the window but recreates its group list empty when the skin reloads so the groups are listed
+        # again once the view is set.
+        self.listed_groups = ()
+        super().onInit()
+        self.change_view()
+
+    def onAction(self, action):
+        super().onAction(action)
+        if self.getFocusId() != GROUP_LIST_ID:
+            return
+        self.group_list.onaction(self)
+
+
+class SkinSettingsGroupMenuWindow(SkinSettingsGroupListWindow):
+    """Group list window that shows either the group list or the settings of the selected group.
+
+    Clicking a group opens its settings and back returns to the group list. A new search, tag or search scope, or
+    focus on a category, also closes the settings. The skin shows the settings list while the group is open and the
+    group list otherwise.
+    """
+
+    @property
+    def is_group_open(self):
+        return bool(self.getProperty(GROUP_OPEN_PROPERTY))
+
+    def open_group(self):
+        # The property shows the settings list so it is set before the list is focused.
+        self.setProperty(GROUP_OPEN_PROPERTY, 'true')
+        super().open_group()
+
+    def close_group(self):
+        self.setProperty(GROUP_OPEN_PROPERTY, '')
+
+    def return_to_groups(self):
+        self.close_group()
+        self.setFocusId(GROUP_LIST_ID)
+
+    def change_search(self):
+        self.close_group()
+        super().change_search()
+
+    def set_category(self, key):
+        # Focusing a category closes the settings even when it is the selected category.
+        self.close_group()
+        super().set_category(key)
+
+    def get_state_properties(self):
+        return {**super().get_state_properties(), GROUP_OPEN_PROPERTY: self.getProperty(GROUP_OPEN_PROPERTY)}
+
+    def onAction(self, action):
+        # Back returns from the open settings to the group list rather than closing the window.
+        if action.getId() in CLOSE_ACTIONS and self.is_group_open:
+            self.return_to_groups()
+            return
         super().onAction(action)
