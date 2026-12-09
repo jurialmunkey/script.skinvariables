@@ -125,6 +125,8 @@ class GroupListControl:
         window.focus_groups(self.get_selected_position(window))
 
     def onclick(self, window):
+        # Kodi passes the click before the action that moved the selection, so the clicked group is shown first.
+        window.show_group(self.get_selected_position(window))
         window.open_group()
 
     def onselect(self, window):
