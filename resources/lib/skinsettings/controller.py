@@ -8,6 +8,7 @@ from resources.lib.skinsettings.template import get_skinsettings_template
 from resources.lib.skinsettings.window import (
     SkinSettingsGroupListWindow,
     SkinSettingsGroupMenuWindow,
+    SkinSettingsGroupPopupWindow,
     SkinSettingsWindow,
 )
 
@@ -65,10 +66,17 @@ class SkinSettingsGroupMenuController(SkinSettingsGroupListController):
     window_class = SkinSettingsGroupMenuWindow
 
 
+class SkinSettingsGroupPopupController(SkinSettingsGroupMenuController):
+    """Settings window that opens the settings of a clicked group over the group list, which stays shown."""
+
+    window_class = SkinSettingsGroupPopupWindow
+
+
 # Controllers by the groups param. Group labels are shown in the settings list when the param is not given.
 GROUP_CONTROLLER_CLASSES = {
     'list': SkinSettingsGroupListController,
     'drilldown': SkinSettingsGroupMenuController,
+    'popup': SkinSettingsGroupPopupController,
 }
 
 

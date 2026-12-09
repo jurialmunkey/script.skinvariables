@@ -6,7 +6,8 @@ from resources.lib.skinsettings.items import PROPERTY_PREFIX, SkinSettingsGroup
 from resources.lib.skinsettings.search import SettingsVisibility
 
 
-GROUP_LIST_ID = 4
+# Kodi keeps clicks on 2 to 4 from scripts and the template removes 7 to 18, so the group list avoids both.
+GROUP_LIST_ID = 21
 SETTINGS_LIST_ID = 5
 GROUP_PROPERTY = f'{PROPERTY_PREFIX}.Group'
 GROUP_OPEN_PROPERTY = f'{PROPERTY_PREFIX}.GroupOpen'
@@ -121,7 +122,7 @@ class GroupListControl:
         return self.get_control(window).getSelectedPosition()
 
     def onfocus(self, window):
-        window.show_group(self.get_selected_position(window))
+        window.focus_groups(self.get_selected_position(window))
 
     def onclick(self, window):
         window.open_group()

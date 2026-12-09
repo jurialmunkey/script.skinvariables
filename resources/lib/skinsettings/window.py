@@ -249,6 +249,10 @@ class SkinSettingsGroupListWindow(SkinSettingsWindow):
         self.setProperty(GROUP_PROPERTY, group.key)
         self.change_view()
 
+    def focus_groups(self, position):
+        """Show the group at the position in the group list when the group list receives focus."""
+        self.show_group(position)
+
     def open_group(self):
         """Move to the settings of the selected group."""
         self.setFocusId(SETTINGS_LIST_ID)
@@ -317,3 +321,16 @@ class SkinSettingsGroupMenuWindow(SkinSettingsGroupListWindow):
             self.return_to_groups()
             return
         super().onAction(action)
+
+
+class SkinSettingsGroupPopupWindow(SkinSettingsGroupMenuWindow):
+    """Group menu window whose group list stays shown while the settings of the selected group are open.
+
+    The skin shows the open settings as a dialog over the group list. Focus reaching the group list closes the
+    settings, as leaving a dialog, so the list cannot select another group behind the open settings. Skins can
+    disable the group list while the settings are open to keep focus in the settings.
+    """
+
+    def focus_groups(self, position):
+        self.close_group()
+        super().focus_groups(position)
