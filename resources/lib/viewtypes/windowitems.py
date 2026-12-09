@@ -65,6 +65,18 @@ class ViewTypesWindowView(ViewTypesWindowListItem):
     def get_is_current(self):
         return self.view_id == self.current_viewid
 
+    @cached_property
+    def preview_properties(self):
+        """Values of the view set on its group's item so that skins can preview the views of a group."""
+        return self.get_preview_properties()
+
+    def get_preview_properties(self):
+        return {
+            'label': self.name,
+            'icon': self.icon,
+            'viewid': self.view_id,
+        }
+
     def get_properties(self):
         return {
             **super().get_properties(),
@@ -95,9 +107,30 @@ class ViewTypesWindowGroup(ViewTypesWindowListItem):
     def get_start_position(self):
         return next((position for position, view in enumerate(self.views) if view.is_current), 0)
 
+    @cached_property
+    def positioned_views(self):
+        """Pairs of position and view for each view in the group, then the last view again at position -1."""
+        return self.get_positioned_views()
+
+    def get_positioned_views(self):
+        return (*enumerate(self.views), (-1, self.views[-1]))
+
+    @cached_property
+    def views_properties(self):
+        """Preview values of each view in the group as item.N.key by the position of the view."""
+        return self.get_views_properties()
+
+    def get_views_properties(self):
+        return {
+            f'item.{position}.{key}': value
+            for position, view in self.positioned_views
+            for key, value in view.preview_properties.items()
+        }
+
     def get_properties(self):
         return {
             **super().get_properties(),
+            **self.views_properties,
             'GroupID': self.source.key,
             'Total': str(len(self.views)),
         }

@@ -23,7 +23,7 @@ class ViewTypesItem:
         return self.get_icon()
 
     def get_icon(self):
-        return self.icons.get(self.view_id) if self.icons else ''
+        return self.icons.get(self.view_id, '') if self.icons else ''
 
     @cached_property
     def item(self):
