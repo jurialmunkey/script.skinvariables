@@ -29,6 +29,7 @@ class DummyItem:
     One video list item built from plugin params, so skins can preview real infolabels without a library item.
     Plain params are video infolabels, for example mediatype, title, duration (seconds), rating, premiered, year and mpaa.
     Params named video.<key> or audio.<key> add one stream of that type, for example video.width, video.hdrtype and audio.channels.
+    Params named property.<key> set a list item property, for infolabels that a plugin item cannot set, for example property.mediaproviders.
     """
 
     def __init__(self, label='', **params):
@@ -60,6 +61,17 @@ class DummyItem:
         return {stream_type: [stream] for stream_type, stream in streams.items() if stream}
 
     @cached_property
+    def properties(self):
+        return self.get_properties()
+
+    def get_properties(self):
+        return {
+            key.partition('.')[2]: value
+            for key, value in self.params.items()
+            if key.partition('.')[0] == 'property'
+        }
+
+    @cached_property
     def item(self):
         return self.get_item()
 
@@ -68,6 +80,7 @@ class DummyItem:
         info_tag = ListItemInfoTag(listitem, 'video')
         info_tag.set_info(self.infolabels)
         info_tag.set_stream_details(self.stream_details)
+        listitem.setProperties(self.properties)
         return (path, listitem, is_folder)
 
 
