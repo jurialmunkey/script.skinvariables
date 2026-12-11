@@ -1,5 +1,39 @@
 # -*- coding: utf-8 -*-
 # License: GPL v.3 https://www.gnu.org/copyleft/gpl.html
+import xbmc
+from jurialmunkey.ftools import cached_property
+
+
+class ControlFocus:
+    """Focuses a control of a window, asking again until the window reports it focused or the timeout passes.
+
+    Kodi refuses to focus hidden controls and only shows the controls of newly set window properties once it next
+    draws the window. The conditions that scripts evaluate are cached until a frame is drawn, so focusing a control
+    that the properties show also lets the script evaluate them again. Kodi evaluates script conditions against the
+    topmost dialog rather than the window, so focus is read from the window itself.
+    """
+
+    interval = 0.02
+    timeout = 1
+
+    def __init__(self, window, control_id):
+        self.window = window
+        self.control_id = control_id
+
+    @cached_property
+    def attempts(self):
+        return int(self.timeout / self.interval)
+
+    @property
+    def is_focused(self):
+        return self.window.getFocusId() == self.control_id
+
+    def focus(self):
+        monitor = xbmc.Monitor()
+        for _ in range(self.attempts):
+            self.window.setFocusId(self.control_id)
+            if monitor.waitForAbort(self.interval) or self.is_focused:
+                return
 
 
 class SkinSettingsViewState:
@@ -22,4 +56,4 @@ class SavedViewState(SkinSettingsViewState):
 
     def apply(self, window):
         window.restore_view(self.category, self.query, self.tag, self.properties)
-        window.setFocusId(self.focus_id)
+        window.restore_focus(self.category, self.focus_id)

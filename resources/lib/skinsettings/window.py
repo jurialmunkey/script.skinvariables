@@ -12,7 +12,7 @@ from resources.lib.skinsettings.grouplist import (
 )
 from resources.lib.skinsettings.items import CATEGORY_LABEL_PROPERTY, CATEGORY_PROPERTY
 from resources.lib.skinsettings.search import SettingsSearch, SettingsTags, SettingsViewBounds
-from resources.lib.skinsettings.state import SavedViewState
+from resources.lib.skinsettings.state import ControlFocus, SavedViewState
 
 
 DESCRIPTION_CONTROL_ID = 6
@@ -120,6 +120,11 @@ class SettingsWindowMixin(ScriptWindowMixin):
 class SkinSettingsWindow(SettingsWindowMixin, ScriptWindow):
     """Settings window that shows the settings of the selected category."""
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Controls whose next focus event comes from restoring the view, in the order the restore focused them.
+        self.restored_focus_ids = []
+
     @property
     def category(self):
         """Key of the selected category."""
@@ -149,6 +154,33 @@ class SkinSettingsWindow(SettingsWindowMixin, ScriptWindow):
         self.set_properties({**properties, **self.get_category_properties(category)})
         self.restore_search(query, tag)
 
+    def get_restored_focus_ids(self, category, focus_id):
+        # The category list returns focus to the category it last focused, which Kodi sets to its first category when
+        # the window initialises after a skin reload, so the restored category is focused first.
+        categories = self.definition.categories_by_key
+        category_ids = [categories[category].control_id] if category in categories else []
+        return list(dict.fromkeys([*category_ids, focus_id]))
+
+    def focus_restored_control(self, control_id):
+        control_focus = ControlFocus(self, control_id)
+        control_focus.focus()
+        if control_focus.is_focused:
+            self.restored_focus_ids.append(control_id)
+
+    def restore_focus(self, category, focus_id):
+        """Focus the restored category and then the control of the restored view."""
+        self.restored_focus_ids = []
+        for control_id in self.get_restored_focus_ids(category, focus_id):
+            self.focus_restored_control(control_id)
+
+    def pass_restored_focus(self, control_id):
+        """Whether the focus event comes from restoring the view. Any other focus event ends the restore."""
+        restored_focus_ids, self.restored_focus_ids = self.restored_focus_ids, []
+        if control_id not in restored_focus_ids:
+            return False
+        self.restored_focus_ids = restored_focus_ids[restored_focus_ids.index(control_id) + 1:]
+        return True
+
     def get_state_properties(self):
         """Window properties of the view that a saved view restores."""
         return self.definition.search.get_state_properties(self)
@@ -171,6 +203,13 @@ class SkinSettingsWindow(SettingsWindowMixin, ScriptWindow):
         # reload, so the view is saved here before that focus can change the category.
         self.save_view(control_id)
         super().onClick(control_id)
+
+    def onFocus(self, control_id):
+        # The restored view is already set, which focus events from restoring it would change, such as a category
+        # closing the open group.
+        if self.pass_restored_focus(control_id):
+            return
+        super().onFocus(control_id)
 
 
 class SkinSettingsGroupListWindow(SkinSettingsWindow):
@@ -243,14 +282,16 @@ class SkinSettingsGroupListWindow(SkinSettingsWindow):
 
     def onInit(self):
         # Kodi keeps the window but recreates its group list empty when the skin reloads so the groups are listed
-        # again once the view is set.
+        # again once the view is set. Restoring a view waits for Kodi to focus its control, by when Kodi has drawn the
+        # restored view and the groups in view are evaluated against it rather than conditions cached before it.
         self.listed_groups = ()
         super().onInit()
         self.change_view()
 
     def onAction(self, action):
         super().onAction(action)
-        if self.getFocusId() != GROUP_LIST_ID:
+        # Close actions that reach here have closed the window, whose group list can no longer be read.
+        if action.getId() in CLOSE_ACTIONS or self.getFocusId() != GROUP_LIST_ID:
             return
         self.group_list.onaction(self)
 

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 # License: GPL v.3 https://www.gnu.org/copyleft/gpl.html
+import xbmc
 from xbmcgui import ListItem
 from jurialmunkey.ftools import cached_property
 from resources.lib.skinsettings.items import PROPERTY_PREFIX, SkinSettingsGroup
@@ -102,9 +103,16 @@ class AvailableGroups(SettingsVisibility):
 
 
 class GroupListControl:
-    """List placed by the skin that the window fills with the groups in view. Shows the settings of the selected one."""
+    """List placed by the skin that the window fills with the groups in view. Shows the settings of the selected one.
+
+    Kodi keeps the Python object of the control after a skin reload frees the control it points at. Calls that Kodi
+    sends to the control by id still reach the new control, so the list is filled through the control object, but
+    the selection is read from Kodi's infolabels for the list.
+    """
 
     control_id = GROUP_LIST_ID
+    position_infolabel = f'Container({GROUP_LIST_ID}).CurrentItem'
+    size_infolabel = f'Container({GROUP_LIST_ID}).NumItems'
 
     def get_control(self, window):
         return window.getControl(self.control_id)
@@ -117,18 +125,28 @@ class GroupListControl:
     def select(self, window, position):
         self.get_control(window).selectItem(position)
 
-    def get_selected_position(self, window):
-        """Position of the selected item. Below zero while the list is empty."""
-        return self.get_control(window).getSelectedPosition()
+    @property
+    def size(self):
+        return int(xbmc.getInfoLabel(self.size_infolabel))
+
+    @property
+    def selected_position(self):
+        """Position of the selected item. Below zero while the list is empty, for which Kodi still counts one item."""
+        return self.get_selected_position()
+
+    def get_selected_position(self):
+        if not self.size:
+            return -1
+        return int(xbmc.getInfoLabel(self.position_infolabel)) - 1
 
     def onfocus(self, window):
-        window.focus_groups(self.get_selected_position(window))
+        window.focus_groups(self.selected_position)
 
     def onclick(self, window):
         # Kodi passes the click before the action that moved the selection, so the clicked group is shown first.
-        window.show_group(self.get_selected_position(window))
+        window.show_group(self.selected_position)
         window.open_group()
 
     def onaction(self, window):
         # Kodi moves the list selection before passing the action to the script.
-        window.show_group(self.get_selected_position(window))
+        window.show_group(self.selected_position)
