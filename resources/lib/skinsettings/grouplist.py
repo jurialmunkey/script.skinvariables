@@ -11,7 +11,6 @@ from resources.lib.skinsettings.search import SettingsVisibility
 GROUP_LIST_ID = 21
 SETTINGS_LIST_ID = 5
 GROUP_PROPERTY = f'{PROPERTY_PREFIX}.Group'
-GROUP_OPEN_PROPERTY = f'{PROPERTY_PREFIX}.GroupOpen'
 GROUP_LABEL_PROPERTY = f'{GROUP_PROPERTY}.Label'
 GROUP_DESCRIPTION_PROPERTY = f'{GROUP_PROPERTY}.Description'
 GROUP_ICON_PROPERTY = f'{GROUP_PROPERTY}.Icon'
@@ -152,7 +151,7 @@ class GroupListControl:
         return int(xbmc.getInfoLabel(self.position_infolabel)) - 1
 
     def onfocus(self, window):
-        window.focus_groups(self.selected_position)
+        window.show_group(self.selected_position)
 
     def onclick(self, window):
         # Kodi passes the click before the action that moved the selection, so the clicked group is shown first.

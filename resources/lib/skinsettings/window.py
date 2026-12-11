@@ -5,7 +5,6 @@ from jurialmunkey.ftools import cached_property
 from resources.lib.scriptwindow.window import CLOSE_ACTIONS, ScriptWindow, ScriptWindowMixin
 from resources.lib.skinsettings.grouplist import (
     GROUP_LIST_ID,
-    GROUP_OPEN_PROPERTY,
     GROUP_PROPERTY,
     SETTINGS_LIST_ID,
     AvailableGroups,
@@ -271,10 +270,6 @@ class SkinSettingsGroupListWindow(SkinSettingsWindow):
         self.setProperty(GROUP_PROPERTY, group.key)
         self.change_view()
 
-    def focus_groups(self, position):
-        """Show the group at the position in the group list when the group list receives focus."""
-        self.show_group(position)
-
     def open_group(self):
         """Move to the settings of the selected group."""
         self.setFocusId(SETTINGS_LIST_ID)
@@ -301,63 +296,6 @@ class SkinSettingsGroupListWindow(SkinSettingsWindow):
         if action.getId() in CLOSE_ACTIONS or self.getFocusId() != GROUP_LIST_ID:
             return
         self.group_list.onaction(self)
-
-
-class SkinSettingsGroupMenuWindow(SkinSettingsGroupListWindow):
-    """Group list window that shows either the group list or the settings of the selected group.
-
-    Clicking a group opens its settings and back returns to the group list. A new search, tag or search scope, or
-    focus on a category, also closes the settings. The skin shows the settings list while the group is open and the
-    group list otherwise.
-    """
-
-    @property
-    def is_group_open(self):
-        return bool(self.getProperty(GROUP_OPEN_PROPERTY))
-
-    def open_group(self):
-        # The property shows the settings list so it is set before the list is focused.
-        self.setProperty(GROUP_OPEN_PROPERTY, 'true')
-        super().open_group()
-
-    def close_group(self):
-        self.setProperty(GROUP_OPEN_PROPERTY, '')
-
-    def return_to_groups(self):
-        self.close_group()
-        self.setFocusId(GROUP_LIST_ID)
-
-    def change_search(self):
-        self.close_group()
-        super().change_search()
-
-    def set_category(self, key):
-        # Focusing a category closes the settings even when it is the selected category.
-        self.close_group()
-        super().set_category(key)
-
-    def get_state_properties(self):
-        return {**super().get_state_properties(), GROUP_OPEN_PROPERTY: self.getProperty(GROUP_OPEN_PROPERTY)}
-
-    def onAction(self, action):
-        # Back returns from the open settings to the group list rather than closing the window.
-        if action.getId() in CLOSE_ACTIONS and self.is_group_open:
-            self.return_to_groups()
-            return
-        super().onAction(action)
-
-
-class SkinSettingsGroupPopupWindow(SkinSettingsGroupMenuWindow):
-    """Group menu window whose group list stays shown while the settings of the selected group are open.
-
-    The skin shows the open settings as a dialog over the group list. Focus reaching the group list closes the
-    settings, as leaving a dialog, so the list cannot select another group behind the open settings. Skins can
-    disable the group list while the settings are open to keep focus in the settings.
-    """
-
-    def focus_groups(self, position):
-        self.close_group()
-        super().focus_groups(position)
 
 
 class SkinSettingsGroupDialogWindow(SkinSettingsGroupListWindow):

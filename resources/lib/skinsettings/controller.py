@@ -13,8 +13,6 @@ from resources.lib.skinsettings.template import (
 from resources.lib.skinsettings.window import (
     SkinSettingsGroupDialogWindow,
     SkinSettingsGroupListWindow,
-    SkinSettingsGroupMenuWindow,
-    SkinSettingsGroupPopupWindow,
     SkinSettingsWindow,
 )
 
@@ -97,18 +95,6 @@ class SkinSettingsGroupListController(SkinSettingsController):
     definition_class = GroupListDefinition
 
 
-class SkinSettingsGroupMenuController(SkinSettingsGroupListController):
-    """Settings window that shows the group list until a group is clicked, then the settings of that group."""
-
-    window_class = SkinSettingsGroupMenuWindow
-
-
-class SkinSettingsGroupPopupController(SkinSettingsGroupMenuController):
-    """Settings window that opens the settings of a clicked group over the group list, which stays shown."""
-
-    window_class = SkinSettingsGroupPopupWindow
-
-
 class SkinSettingsGroupDialogController(SkinSettingsGroupListController):
     """Settings window that opens the settings of a clicked group in a separate dialog. The skin supplies both."""
 
@@ -130,8 +116,6 @@ class SkinSettingsGroupDialogController(SkinSettingsGroupListController):
 # Controllers by the groups param. Group labels are shown in the settings list when the param is not given.
 GROUP_CONTROLLER_CLASSES = {
     'list': SkinSettingsGroupListController,
-    'drilldown': SkinSettingsGroupMenuController,
-    'popup': SkinSettingsGroupPopupController,
     'dialog': SkinSettingsGroupDialogController,
 }
 
