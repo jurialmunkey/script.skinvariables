@@ -19,7 +19,7 @@ DESCRIPTION_CONTROL_ID = 6
 
 
 class SettingsWindowMixin(ScriptWindowMixin):
-    """Lists settings from a definition and searches them in a window or dialog. Subclasses arrange the view."""
+    """Lists settings from a definition and searches them. Subclasses arrange the view."""
 
     def __init__(self, *args, definition=None, view_state=None, **kwargs):
         self.definition = definition
@@ -39,16 +39,6 @@ class SettingsWindowMixin(ScriptWindowMixin):
 
     def set_text(self, control_id, text):
         self.getControl(control_id).setText(text)
-
-    def get_slider_value(self, control_id):
-        return self.getControl(control_id).getInt()
-
-    def set_slider_value(self, control_id, value, maximum):
-        self.getControl(control_id).setInt(value, 0, 1, maximum)
-
-    def refresh_settings(self):
-        for setting in self.definition.settings:
-            setting.onrefresh(self)
 
     @property
     def settings_search(self):
@@ -114,25 +104,17 @@ class SettingsWindowMixin(ScriptWindowMixin):
         self.definition.search.onchangeview(self)
 
     def onInit(self):
-        self.refresh_settings()
         self.view_state.apply(self)
 
     def onFocus(self, control_id):
-        # Settings can change while a dialog opened by a click is shown so moving focus also refreshes the view.
+        # Settings can change while a dialog opened by a click is shown so moving focus also updates the view.
         super().onFocus(control_id)
-        self.refresh_settings()
         self.change_view()
 
     def onClick(self, control_id):
         # Clicks change the search text or skin settings that the settings visibility can depend on.
         super().onClick(control_id)
         self.change_view()
-
-    def onAction(self, action):
-        # Kodi sends no click for some controls when select is pressed, such as sliders, so items receive it here.
-        if action.getId() == xbmcgui.ACTION_SELECT_ITEM:
-            self.get_item(self.getFocusId()).onselect(self)
-        super().onAction(action)
 
 
 class SkinSettingsWindow(SettingsWindowMixin, ScriptWindow):
@@ -189,12 +171,6 @@ class SkinSettingsWindow(SettingsWindowMixin, ScriptWindow):
         # reload, so the view is saved here before that focus can change the category.
         self.save_view(control_id)
         super().onClick(control_id)
-
-    def onAction(self, action):
-        # Sliders run their actions when select is pressed rather than when clicked.
-        if action.getId() == xbmcgui.ACTION_SELECT_ITEM:
-            self.save_view(self.getFocusId())
-        super().onAction(action)
 
 
 class SkinSettingsGroupListWindow(SkinSettingsWindow):

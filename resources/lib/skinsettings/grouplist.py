@@ -129,9 +129,6 @@ class GroupListControl:
         window.show_group(self.get_selected_position(window))
         window.open_group()
 
-    def onselect(self, window):
-        pass
-
     def onaction(self, window):
         # Kodi moves the list selection before passing the action to the script.
         window.show_group(self.get_selected_position(window))

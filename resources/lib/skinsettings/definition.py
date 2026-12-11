@@ -13,14 +13,12 @@ from resources.lib.skinsettings.items import (
     link_settings,
 )
 from resources.lib.skinsettings.search import SearchDisabled, get_search
-from resources.lib.skinsettings.slider import SliderSetting
 
 
 class SkinSettingsDefinition:
     setting_classes = {
         'button': ButtonSetting,
         'radiobutton': RadioButtonSetting,
-        'slider': SliderSetting,
     }
     group_class = SkinSettingsGroup
 

@@ -277,9 +277,6 @@ class SkinSetting(SettingsListItem):
     def get_overrides(self):
         return super().get_overrides() + self.optional_overrides
 
-    def onrefresh(self, window):
-        """Update the control from the skin state when the window opens and when focus moves."""
-
 
 class ButtonSetting(SkinSetting):
     """Setting whose builtins the skin runs as onclicks."""
