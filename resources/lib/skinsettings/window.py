@@ -162,18 +162,22 @@ class SkinSettingsWindow(SettingsWindowMixin, ScriptWindow):
         self.set_properties({**properties, **self.get_category_properties(category)})
         self.restore_search(query, tag)
 
-    def get_restored_focus_ids(self, category, focus_id):
+    def get_restored_category_ids(self, category):
         # The category list returns focus to the category it last focused, which Kodi sets to its first category when
-        # the window initialises after a skin reload, so the restored category is focused first.
+        # the window initialises after a skin reload, so the restored category is focused first. A view saved before
+        # any category had focus has no category to focus.
         categories = self.definition.categories_by_key
-        category_ids = [categories[category].control_id] if category in categories else []
-        return list(dict.fromkeys([*category_ids, focus_id]))
+        return [categories[category].control_id] if category in categories else []
 
     def restore_focus(self, category, focus_id):
-        """Focus the restored category and then the control of the restored view."""
+        """Focus the restored category, update the view for it, then focus the control of the restored view."""
         self.is_restoring = True
-        for control_id in self.get_restored_focus_ids(category, focus_id):
+        for control_id in self.get_restored_category_ids(category):
             ControlFocus(self, control_id).focus()
+        # Focusing the category waits for Kodi to draw the restored view, so the view is updated against it rather than
+        # conditions cached before it. Controls that the view fills, such as the group list, then have items to focus.
+        self.change_view()
+        ControlFocus(self, focus_id).focus()
         self.is_restoring = False
         self.restored_focus_id = focus_id
 
@@ -281,9 +285,8 @@ class SkinSettingsGroupListWindow(SkinSettingsWindow):
         return {**super().get_state_properties(), GROUP_PROPERTY: self.group}
 
     def onInit(self):
-        # Kodi keeps the window but recreates its group list empty when the skin reloads so the groups are listed
-        # again once the view is set. Restoring a view waits for Kodi to focus its control, by when Kodi has drawn the
-        # restored view and the groups in view are evaluated against it rather than conditions cached before it.
+        # Kodi keeps the window but recreates its group list empty when the skin reloads, so the groups listed before
+        # are forgotten. A restored view lists them again before focusing its control, and a new view lists them here.
         self.listed_groups = ()
         super().onInit()
         self.change_view()
@@ -349,3 +352,10 @@ class SkinSettingsGroupDialogWindow(SkinSettingsGroupListWindow):
         if self.settings_dialog is None:
             return
         self.reopen_dialog()
+
+    def onAction(self, action):
+        # The dialog takes the actions while it is open, but Kodi passes the select action that opened it after the
+        # click. Kodi reads the infolabels of the group list from the dialog by then, so the list cannot be read.
+        if self.settings_dialog is not None:
+            return
+        super().onAction(action)
