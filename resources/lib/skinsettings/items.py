@@ -3,7 +3,7 @@
 import xbmc
 from jurialmunkey.ftools import cached_property
 from resources.lib.scriptwindow.items import ScriptWindowItem
-from resources.lib.skinsettings.actions import SettingAction
+from resources.lib.skinsettings.actions import SettingActions
 
 
 PROPERTY_PREFIX = 'SkinVariables.SkinSettings'
@@ -288,14 +288,14 @@ class ButtonSetting(SkinSetting):
         return self.get_onclick_actions()
 
     def get_onclick_actions(self):
-        return [SettingAction(meta) for meta in self.meta.get('onclick', [])]
+        return SettingActions(self.meta.get('onclick', []))
 
     @cached_property
     def onclick_overrides(self):
         return self.get_onclick_overrides()
 
     def get_onclick_overrides(self):
-        return [action.override for action in self.onclick_actions]
+        return self.onclick_actions.overrides
 
     def get_overrides(self):
         return super().get_overrides() + self.onclick_overrides
