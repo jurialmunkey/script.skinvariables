@@ -128,8 +128,10 @@ class SkinSettingsWindow(SettingsWindowMixin, ScriptWindow):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Controls whose next focus event comes from restoring the view, in the order the restore focused them.
-        self.restored_focus_ids = []
+        # Kodi runs the queued callbacks while the restore waits for focus, including the focus events of the restore.
+        self.is_restoring = False
+        # Control focused by the last restore, whose later focus events still come from the restore.
+        self.restored_focus_id = None
 
     @property
     def category(self):
@@ -167,25 +169,21 @@ class SkinSettingsWindow(SettingsWindowMixin, ScriptWindow):
         category_ids = [categories[category].control_id] if category in categories else []
         return list(dict.fromkeys([*category_ids, focus_id]))
 
-    def focus_restored_control(self, control_id):
-        control_focus = ControlFocus(self, control_id)
-        control_focus.focus()
-        if control_focus.is_focused:
-            self.restored_focus_ids.append(control_id)
-
     def restore_focus(self, category, focus_id):
         """Focus the restored category and then the control of the restored view."""
-        self.restored_focus_ids = []
+        self.is_restoring = True
         for control_id in self.get_restored_focus_ids(category, focus_id):
-            self.focus_restored_control(control_id)
+            ControlFocus(self, control_id).focus()
+        self.is_restoring = False
+        self.restored_focus_id = focus_id
 
     def pass_restored_focus(self, control_id):
-        """Whether the focus event comes from restoring the view. Any other focus event ends the restore."""
-        restored_focus_ids, self.restored_focus_ids = self.restored_focus_ids, []
-        if control_id not in restored_focus_ids:
-            return False
-        self.restored_focus_ids = restored_focus_ids[restored_focus_ids.index(control_id) + 1:]
-        return True
+        """Whether the focus event comes from restoring the view. Focus on any other control ends the restore."""
+        if self.is_restoring:
+            return True
+        if control_id != self.restored_focus_id:
+            self.restored_focus_id = None
+        return control_id == self.restored_focus_id
 
     def get_state_properties(self):
         """Window properties of the view that a saved view restores."""
@@ -211,8 +209,8 @@ class SkinSettingsWindow(SettingsWindowMixin, ScriptWindow):
         super().onClick(control_id)
 
     def onFocus(self, control_id):
-        # The restored view is already set, which focus events from restoring it would change, such as a category
-        # closing the open group.
+        # The restored view is already set, which focus events from restoring it would change, such as the category
+        # clearing the restored search or the group list showing a group before the groups are listed again.
         if self.pass_restored_focus(control_id):
             return
         super().onFocus(control_id)
