@@ -25,6 +25,11 @@ class ListedGroup(SkinSettingsGroup):
         return str(self.meta.get('icon', ''))
 
     @property
+    def allows_direct(self):
+        """Whether the group acts as its setting in the dialog group mode while only one setting is in view."""
+        return bool(self.meta.get('direct', False))
+
+    @property
     def header_properties(self):
         """Window properties that label the settings of the group when they show apart from the group list."""
         return {
@@ -52,6 +57,7 @@ class GroupInView:
     """
 
     separator = ' / '
+    is_direct = False
 
     def __init__(self, group, settings):
         self.group = group
@@ -95,11 +101,52 @@ class GroupInView:
         return listitem
 
 
+class DirectGroupInView(GroupInView):
+    """Item of the group list that acts as the only setting of its group in view in place of opening the group.
+
+    The item carries the type, secondary label and state of the setting. The state is evaluated against the window
+    each time it is read so the listed item can be refreshed in place after the setting changes.
+    """
+
+    is_direct = True
+
+    def __init__(self, group, settings, visibility):
+        super().__init__(group, settings)
+        self.visibility = visibility
+
+    @property
+    def setting(self):
+        return self.settings[0]
+
+    @property
+    def is_enabled(self):
+        return self.visibility.is_visible(self.setting.enabled_condition)
+
+    @property
+    def direct_properties(self):
+        return self.setting.get_direct_properties(self.visibility)
+
+    def get_listitem_properties(self):
+        return {**super().get_listitem_properties(), **self.direct_properties}
+
+    def refresh_listitem(self, listitem):
+        listitem.setProperties(self.direct_properties)
+
+    def run(self):
+        """Run the setting as its control would. Disabled settings do nothing."""
+        if not self.is_enabled:
+            return
+        self.setting.run_onclick()
+
+
 class AvailableGroups(SettingsVisibility):
     """Groups with settings in the current view, whichever group is selected. Checks groups in place of settings."""
 
+    def get_settings_in_view(self, group):
+        return tuple(setting for setting in group.settings if self.is_visible(setting.available))
+
     def get_group_in_view(self, group):
-        return GroupInView(group, tuple(setting for setting in group.settings if self.is_visible(setting.available)))
+        return GroupInView(group, self.get_settings_in_view(group))
 
     @cached_property
     def groups(self):
@@ -111,6 +158,22 @@ class AvailableGroups(SettingsVisibility):
             for group in self.settings
             if self.is_visible(group.visible)
         )
+
+
+class DialogAvailableGroups(AvailableGroups):
+    """Groups in view for the dialog group mode. Groups that allow it act as their setting while it is the only one
+    in view, such as when a search hides the other settings of the group.
+    """
+
+    @staticmethod
+    def is_direct(group, settings):
+        return group.allows_direct and len(settings) == 1 and settings[0].can_act_directly
+
+    def get_group_in_view(self, group):
+        settings = self.get_settings_in_view(group)
+        if self.is_direct(group, settings):
+            return DirectGroupInView(group, settings, self)
+        return GroupInView(group, settings)
 
 
 class GroupListControl:
@@ -132,6 +195,9 @@ class GroupListControl:
         control = self.get_control(window)
         control.reset()
         control.addItems([group.get_listitem() for group in groups])
+
+    def get_listitem(self, window, position):
+        return self.get_control(window).getListItem(position)
 
     def select(self, window, position):
         self.get_control(window).selectItem(position)

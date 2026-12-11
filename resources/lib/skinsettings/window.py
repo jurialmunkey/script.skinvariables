@@ -8,6 +8,7 @@ from resources.lib.skinsettings.grouplist import (
     GROUP_PROPERTY,
     SETTINGS_LIST_ID,
     AvailableGroups,
+    DialogAvailableGroups,
 )
 from resources.lib.skinsettings.items import CATEGORY_LABEL_PROPERTY, CATEGORY_PROPERTY
 from resources.lib.skinsettings.search import SettingsSearch, SettingsTags, SettingsViewBounds
@@ -227,6 +228,8 @@ class SkinSettingsGroupListWindow(SkinSettingsWindow):
     stays selected while it is in view, otherwise the first group is selected.
     """
 
+    available_groups_class = AvailableGroups
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Groups in view with their settings in view, in the order the group list shows them.
@@ -242,7 +245,7 @@ class SkinSettingsGroupListWindow(SkinSettingsWindow):
         return self.getProperty(GROUP_PROPERTY)
 
     def get_available_groups(self):
-        return AvailableGroups(self.definition.ordered_groups, self.window_id).groups
+        return self.available_groups_class(self.definition.ordered_groups, self.window_id).groups
 
     def get_group_position(self, groups):
         """Position of the selected group among the groups, or else of the first group."""
@@ -305,7 +308,12 @@ class SkinSettingsGroupDialogWindow(SkinSettingsGroupListWindow):
     The dialog is shown without waiting for it to close, so the window keeps running the callbacks of both. The dialog
     is given the view properties that the visibility of its settings reads. A skin reload closes the dialog and
     initialises the window again, which restores its view and then opens a new dialog on the same settings.
+
+    Groups that allow it act as their setting while it is the only one in view. Clicking the group runs the setting
+    in place of opening its settings, and the group list item carries the setting's type, secondary label and state.
     """
+
+    available_groups_class = DialogAvailableGroups
 
     def __init__(self, *args, dialog_controller=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -333,7 +341,15 @@ class SkinSettingsGroupDialogWindow(SkinSettingsGroupListWindow):
         )
         self.settings_dialog.show()
 
+    @property
+    def direct_groups(self):
+        """Listed groups that act as their setting by key."""
+        return {group.key: group for group in self.listed_groups if group.is_direct}
+
     def open_group(self):
+        if self.group in self.direct_groups:
+            self.direct_groups[self.group].run()
+            return
         self.show_dialog(self.get_dialog_properties(), SkinSettingsViewState())
 
     def reopen_dialog(self):
@@ -341,6 +357,20 @@ class SkinSettingsGroupDialogWindow(SkinSettingsGroupListWindow):
         dialog = self.settings_dialog
         dialog.close()
         self.show_dialog(dialog.properties, dialog.view_state)
+
+    def refresh_direct_groups(self):
+        """Update the state of the listed direct groups, which the group list is not filled again for."""
+        direct_groups = [
+            (position, group)
+            for position, group in enumerate(self.listed_groups)
+            if group.is_direct
+        ]
+        for position, group in direct_groups:
+            group.refresh_listitem(self.group_list.get_listitem(self, position))
+
+    def change_view(self):
+        super().change_view()
+        self.refresh_direct_groups()
 
     def close_dialog(self):
         # Settings changed in the dialog can change the groups in view.
