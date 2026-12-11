@@ -43,6 +43,16 @@ class SkinSettingsViewState:
         pass
 
 
+class FocusedViewState(SkinSettingsViewState):
+    """View that focuses a control when the window initialises, such as the last focused setting of a dialog."""
+
+    def __init__(self, focus_id):
+        self.focus_id = focus_id
+
+    def apply(self, window):
+        ControlFocus(window, self.focus_id).focus()
+
+
 class SavedViewState(SkinSettingsViewState):
     """View saved when a setting is clicked. The settings show it again with focus on the setting when the window
     initialises, such as after a skin reload."""

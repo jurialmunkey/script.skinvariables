@@ -12,20 +12,17 @@ from resources.lib.skinsettings.grouplist import (
 )
 from resources.lib.skinsettings.items import CATEGORY_LABEL_PROPERTY, CATEGORY_PROPERTY
 from resources.lib.skinsettings.search import SettingsSearch, SettingsTags, SettingsViewBounds
-from resources.lib.skinsettings.state import ControlFocus, SavedViewState
+from resources.lib.skinsettings.state import ControlFocus, SavedViewState, SkinSettingsViewState
 
 
 DESCRIPTION_CONTROL_ID = 6
 
 
-class SettingsWindowMixin(ScriptWindowMixin):
-    """Lists settings from a definition and searches them. Subclasses arrange the view."""
+class SettingsListMixin(ScriptWindowMixin):
+    """Passes focus and clicks to the items of a definition and shows the description of the focused item."""
 
-    def __init__(self, *args, definition=None, view_state=None, **kwargs):
+    def __init__(self, *args, definition=None, **kwargs):
         self.definition = definition
-        self.view_state = view_state
-        self.search_query = ''
-        self.search_tag = ''
 
     @property
     def controls(self):
@@ -33,6 +30,16 @@ class SettingsWindowMixin(ScriptWindowMixin):
 
     def set_description(self, text):
         self.getControl(DESCRIPTION_CONTROL_ID).setText(text)
+
+
+class SettingsWindowMixin(SettingsListMixin):
+    """Lists settings from a definition and searches them. Subclasses arrange the view."""
+
+    def __init__(self, *args, view_state=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.view_state = view_state
+        self.search_query = ''
+        self.search_tag = ''
 
     def get_text(self, control_id):
         return self.getControl(control_id).getText()
@@ -351,3 +358,58 @@ class SkinSettingsGroupPopupWindow(SkinSettingsGroupMenuWindow):
     def focus_groups(self, position):
         self.close_group()
         super().focus_groups(position)
+
+
+class SkinSettingsGroupDialogWindow(SkinSettingsGroupListWindow):
+    """Group list window that opens the settings of a clicked group in a separate dialog supplied by the skin.
+
+    The dialog is shown without waiting for it to close, so the window keeps running the callbacks of both. The dialog
+    is given the view properties that the visibility of its settings reads. A skin reload closes the dialog and
+    initialises the window again, which restores its view and then opens a new dialog on the same settings.
+    """
+
+    def __init__(self, *args, dialog_controller=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.dialog_controller = dialog_controller
+        # Dialog of the opened group until the dialog is closed.
+        self.settings_dialog = None
+
+    @property
+    def selected_group(self):
+        return self.definition.groups_by_key[self.group]
+
+    def get_dialog_properties(self):
+        return {
+            **self.settings_search.properties,
+            **self.get_category_properties(self.category),
+            **self.get_state_properties(),
+            **self.selected_group.header_properties,
+        }
+
+    def show_dialog(self, properties, view_state):
+        self.settings_dialog = self.dialog_controller.get_window(
+            properties=properties,
+            view_state=view_state,
+            onclose=self.close_dialog,
+        )
+        self.settings_dialog.show()
+
+    def open_group(self):
+        self.show_dialog(self.get_dialog_properties(), SkinSettingsViewState())
+
+    def reopen_dialog(self):
+        """Open a new dialog on the settings and focus of the dialog that the skin reload closed."""
+        dialog = self.settings_dialog
+        dialog.close()
+        self.show_dialog(dialog.properties, dialog.view_state)
+
+    def close_dialog(self):
+        # Settings changed in the dialog can change the groups in view.
+        self.settings_dialog = None
+        self.change_view()
+
+    def onInit(self):
+        super().onInit()
+        if self.settings_dialog is None:
+            return
+        self.reopen_dialog()

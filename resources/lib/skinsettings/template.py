@@ -57,12 +57,21 @@ class SkinSettingsTemplate(ScriptWindowTemplate):
         for item in self.placed_items:
             self.get_template(item.template).configure(item)
 
+    @cached_property
+    def list_elements(self):
+        """Generated elements by the id of the list that they fill."""
+        return self.get_list_elements()
+
+    def get_list_elements(self):
+        return {self.category_list_id: self.category_elements, self.settings_list_id: self.settings_elements}
+
     def get_document(self):
-        category_elements, settings_elements = self.category_elements, self.settings_elements
+        # Elements are cloned from the default templates before those are removed.
+        list_elements = self.list_elements
         self.remove_default_elements()
         self.configure_placed_items()
-        self.controls[self.category_list_id].element.extend(category_elements)
-        self.controls[self.settings_list_id].element.extend(settings_elements)
+        for control_id, elements in list_elements.items():
+            self.controls[control_id].element.extend(elements)
         return self.root
 
 
@@ -70,6 +79,38 @@ class SettingsCategoryTemplate(SkinSettingsTemplate):
     """Builds the scripted window from the skin's SettingsCategory.xml when the skin has no script template."""
 
     filename = 'SettingsCategory.xml'
+
+
+class RequiredTemplateMixin:
+    """Template that the skin must supply for the mode. Kodi's settings window cannot stand in for it."""
+
+    def get_root(self):
+        if not xbmcvfs.exists(self.filepath):
+            raise FileNotFoundError(f'Skin settings template {self.filepath} is required by the dialog group mode')
+        return super().get_root()
+
+
+class GroupDialogWindowTemplate(RequiredTemplateMixin, SkinSettingsTemplate):
+    """Builds the settings window of the dialog group mode, which lists the categories but not their settings."""
+
+    def get_list_elements(self):
+        return {self.category_list_id: self.category_elements}
+
+
+class GroupDialogTemplate(RequiredTemplateMixin, SkinSettingsTemplate):
+    """Builds the dialog that shows the settings of the group opened from the settings window."""
+
+    filename = 'script-skinvariables-skinsettings-dialog.xml'
+
+    def get_settings_elements(self):
+        # Search controls stay in the settings window, so the dialog only lists settings.
+        return [self.get_element(setting) for setting in self.definition.ordered_settings]
+
+    def get_list_elements(self):
+        return {self.settings_list_id: self.settings_elements}
+
+    def get_placed_items(self):
+        return []
 
 
 def get_skinsettings_template(folder, definition):

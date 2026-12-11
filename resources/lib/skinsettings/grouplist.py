@@ -12,6 +12,9 @@ GROUP_LIST_ID = 21
 SETTINGS_LIST_ID = 5
 GROUP_PROPERTY = f'{PROPERTY_PREFIX}.Group'
 GROUP_OPEN_PROPERTY = f'{PROPERTY_PREFIX}.GroupOpen'
+GROUP_LABEL_PROPERTY = f'{GROUP_PROPERTY}.Label'
+GROUP_DESCRIPTION_PROPERTY = f'{GROUP_PROPERTY}.Description'
+GROUP_ICON_PROPERTY = f'{GROUP_PROPERTY}.Icon'
 
 
 class ListedGroup(SkinSettingsGroup):
@@ -21,6 +24,15 @@ class ListedGroup(SkinSettingsGroup):
     def icon(self):
         """Icon of the group's item in the group list."""
         return str(self.meta.get('icon', ''))
+
+    @property
+    def header_properties(self):
+        """Window properties that label the settings of the group when they show apart from the group list."""
+        return {
+            GROUP_LABEL_PROPERTY: self.label_text,
+            GROUP_DESCRIPTION_PROPERTY: self.description_text,
+            GROUP_ICON_PROPERTY: self.icon,
+        }
 
     @cached_property
     def selected_condition(self):
