@@ -267,14 +267,6 @@ class SkinSetting(SettingsListItem):
         return self.group.get_setting_visible(self)
 
     @cached_property
-    def focusable_condition(self):
-        return self.get_focusable_condition()
-
-    def get_focusable_condition(self):
-        conditions = [self.visible] + ([self.meta['enabled']] if 'enabled' in self.meta else [])
-        return ' + '.join(f'[{condition}]' for condition in conditions)
-
-    @cached_property
     def optional_overrides(self):
         return self.get_optional_overrides()
 

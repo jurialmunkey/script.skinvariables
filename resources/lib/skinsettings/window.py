@@ -11,7 +11,7 @@ from resources.lib.skinsettings.grouplist import (
     DialogAvailableGroups,
 )
 from resources.lib.skinsettings.items import CATEGORY_LABEL_PROPERTY, CATEGORY_PROPERTY
-from resources.lib.skinsettings.search import SettingsSearch, SettingsTags, SettingsViewBounds
+from resources.lib.skinsettings.search import SettingsSearch, SettingsTags
 from resources.lib.skinsettings.state import ControlFocus, SavedViewState, SkinSettingsViewState
 
 
@@ -98,17 +98,8 @@ class SettingsWindowMixin(SettingsListMixin):
     def get_window_id(self):
         return xbmcgui.getCurrentWindowId()
 
-    @property
-    def view_settings(self):
-        """Settings in list order that can be in view. The view bounds look for the focusable settings among them."""
-        return self.definition.ordered_settings
-
-    def set_view_bounds(self):
-        self.set_properties(SettingsViewBounds(self.view_settings, self.window_id).properties)
-
     def change_view(self):
-        """Update the window after the settings in view can have changed."""
-        self.definition.search.onchangeview(self)
+        """Update the window after the settings in view can have changed. Subclasses update what they fill."""
 
     def onInit(self):
         self.view_state.apply(self)

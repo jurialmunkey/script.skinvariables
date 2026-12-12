@@ -7,7 +7,6 @@ from jurialmunkey.ftools import cached_property
 from resources.lib.skinsettings.items import (
     DefinitionItem,
     SkinSettingsCategory,
-    PROPERTY_PREFIX,
     SEARCH_PROPERTY_PREFIX,
     get_label_text,
 )
@@ -28,8 +27,6 @@ SCOPE_PROPERTY = f'{SEARCH_PROPERTY_PREFIX}.Local'
 STORED_QUERY_PROPERTY = f'{SEARCH_PROPERTY_PREFIX}.StoredQuery'
 STORED_TAG_PROPERTY = f'{SEARCH_PROPERTY_PREFIX}.StoredTag'
 RETURN_CATEGORY_PROPERTY = f'{SEARCH_PROPERTY_PREFIX}.ReturnCategory'
-TOP_CONTROL_PROPERTY = f'{PROPERTY_PREFIX}.TopControlID'
-BOTTOM_CONTROL_PROPERTY = f'{PROPERTY_PREFIX}.BottomControlID'
 WINDOW_PROPERTY_REGEX = re.compile(r'\bWindow\.Property\(', re.IGNORECASE)
 
 
@@ -115,9 +112,6 @@ class SearchBase:
         pass
 
     def onreturncategory(self, window):
-        pass
-
-    def onchangeview(self, window):
         pass
 
     def onchangesearch(self, window):
@@ -240,11 +234,7 @@ class LocalSearch(SearchMode):
 
 
 class GlobalSearch(LocalSearch):
-    """Edit control placed by the skin that searches the settings of all categories.
-
-    The first and last focusable settings in view are set as window properties so the skin can move focus between
-    its edit control and the settings list.
-    """
+    """Edit control placed by the skin that searches the settings of all categories."""
 
     edit_control_id = PLACED_EDIT_ID
 
@@ -262,9 +252,6 @@ class GlobalSearch(LocalSearch):
     def onreturncategory(self, window):
         # Results replace the settings of the selected category so returning to it shows its settings again.
         self.onchangecategory(window)
-
-    def onchangeview(self, window):
-        window.set_view_bounds()
 
 
 class SearchAllCategory(SkinSettingsCategory):
@@ -625,29 +612,6 @@ class SettingsVisibility:
 
     def is_visible(self, condition):
         return xbmc.getCondVisibility(self.get_window_condition(condition))
-
-
-class SettingsViewBounds(SettingsVisibility):
-    """Finds the first and last focusable settings in the current view."""
-
-    @cached_property
-    def focusable_ids(self):
-        return self.get_focusable_ids()
-
-    def get_focusable_ids(self):
-        return [
-            setting.control_id
-            for setting in self.settings
-            if self.is_visible(setting.focusable_condition)
-        ]
-
-    @cached_property
-    def properties(self):
-        return self.get_properties()
-
-    def get_properties(self):
-        bounds = [str(self.focusable_ids[0]), str(self.focusable_ids[-1])] if self.focusable_ids else ['', '']
-        return dict(zip((TOP_CONTROL_PROPERTY, BOTTOM_CONTROL_PROPERTY), bounds))
 
 
 class SettingsTags(SettingsVisibility):
