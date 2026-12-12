@@ -109,7 +109,7 @@ class SearchBase:
         return group.category.condition
 
     def get_group_setting_conditions(self, setting):
-        """Search conditions for a setting to count towards its listed group while unselected."""
+        """Search conditions for a setting to count towards its listed group, whichever category is selected."""
         return []
 
     def get_search_labels(self, settings):

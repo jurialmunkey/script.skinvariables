@@ -152,6 +152,24 @@ class StaticItem:
     def get_tags(self):
         raise NotImplementedError
 
+    def get_visible_conditions(self):
+        raise NotImplementedError
+
+    @cached_property
+    def visible(self):
+        return self.get_visible()
+
+    def get_visible(self):
+        return ' + '.join(f'[{condition}]' for condition in self.get_visible_conditions())
+
+    @cached_property
+    def visible_tags(self):
+        """Visible tag of the item, left out when the item has no conditions so it always shows."""
+        return self.get_visible_tags()
+
+    def get_visible_tags(self):
+        return [('visible', self.visible, {})] if self.visible else []
+
 
 class GroupViewItem(StaticItem):
     """Item of a group view for a setting, shown while the setting is available in its group.
@@ -166,16 +184,8 @@ class GroupViewItem(StaticItem):
     def get_visible_conditions(self):
         return self.setting.search.get_group_setting_conditions(self.setting) + self.setting.visible_conditions
 
-    @cached_property
-    def visible(self):
-        return self.get_visible()
-
-    def get_visible(self):
-        return ' + '.join(f'[{condition}]' for condition in self.get_visible_conditions())
-
     def get_tags(self):
-        visible = [('visible', self.visible, {})] if self.visible else []
-        return [('label', get_label_info(self.setting.label), {}), *visible]
+        return [('label', get_label_info(self.setting.label), {}), *self.visible_tags]
 
 
 class GroupListItem(StaticItem):
@@ -190,13 +200,6 @@ class GroupListItem(StaticItem):
 
     def get_visible_conditions(self):
         return [self.group.shown_condition, *self.group.visible_conditions, self.group.view.in_view_condition]
-
-    @cached_property
-    def visible(self):
-        return self.get_visible()
-
-    def get_visible(self):
-        return ' + '.join(f'[{condition}]' for condition in self.get_visible_conditions())
 
     def get_properties(self):
         return {
@@ -213,7 +216,7 @@ class GroupListItem(StaticItem):
             ('icon', self.group.icon, {}),
             *[('property', value, {'name': name}) for name, value in self.get_properties().items()],
             ('onclick', f'SendClick({GROUP_CLICK_ID})', {}),
-            ('visible', self.visible, {}),
+            *self.visible_tags,
         ]
 
 
