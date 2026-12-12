@@ -275,6 +275,14 @@ class SkinSetting(SettingsListItem):
         return self.group.get_setting_visible(self)
 
     @cached_property
+    def focusable_conditions(self):
+        """Conditions for the setting to be in view and enabled, so that the skin can move focus to it."""
+        return self.get_focusable_conditions()
+
+    def get_focusable_conditions(self):
+        return [self.visible] + ([self.meta['enabled']] if 'enabled' in self.meta else [])
+
+    @cached_property
     def optional_overrides(self):
         return self.get_optional_overrides()
 

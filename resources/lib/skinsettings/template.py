@@ -21,6 +21,9 @@ class SkinSettingsTemplate(ScriptWindowTemplate):
         'tags': '17',
         'scope': '18',
     }
+    # The off-screen lists sit outside the window but stay visible, as hidden containers stop updating their items.
+    offscreen_position = {'left': '-10000', 'top': '-10000', 'width': '1', 'height': '1'}
+    offscreen_layouts = ('itemlayout', 'focusedlayout')
     # Kodi hides its default template controls in native settings windows so the script removes them.
     # The script also removes its tags and scope buttons when the definition does not use them.
     default_ids = ('7', '8', '9', '10', '11', '12', '13', '14', '15', '17', '18')
@@ -85,6 +88,38 @@ class SkinSettingsTemplate(ScriptWindowTemplate):
     def get_search_label_elements(self):
         return [self.get_search_label_element(search_label) for search_label in self.get_search_labels()]
 
+    @staticmethod
+    def get_static_item_element(item):
+        element = ET.Element('item')
+        element.extend(TemplateControl.get_override_element(*tag) for tag in item.tags)
+        return element
+
+    def get_content_element(self, items):
+        element = ET.Element('content')
+        element.extend(self.get_static_item_element(item) for item in items)
+        return element
+
+    def get_offscreen_list_element(self, offscreen_list):
+        element = ET.Element('control', {'type': 'list', 'id': str(offscreen_list.control_id)})
+        element.extend(
+            TemplateControl.get_override_element(tag, text, {})
+            for tag, text in self.offscreen_position.items()
+        )
+        element.extend(ET.Element(tag, {'width': '1', 'height': '1'}) for tag in self.offscreen_layouts)
+        element.append(self.get_content_element(offscreen_list.items))
+        return element
+
+    @cached_property
+    def offscreen_list_elements(self):
+        """Off-screen lists, which go first so Kodi updates them before the controls that read them."""
+        return self.get_offscreen_list_elements()
+
+    def get_offscreen_lists(self):
+        return self.definition.view_bounds
+
+    def get_offscreen_list_elements(self):
+        return [self.get_offscreen_list_element(offscreen_list) for offscreen_list in self.get_offscreen_lists()]
+
     def get_document(self):
         # Elements are cloned from the default templates before those are removed.
         list_elements = self.list_elements
@@ -92,7 +127,9 @@ class SkinSettingsTemplate(ScriptWindowTemplate):
         self.configure_placed_items()
         for control_id, elements in list_elements.items():
             self.controls[control_id].element.extend(elements)
-        self.root.find('controls').extend(self.search_label_elements)
+        controls = self.root.find('controls')
+        controls[0:0] = self.offscreen_list_elements
+        controls.extend(self.search_label_elements)
         return self.root
 
 
@@ -110,35 +147,9 @@ class GroupListTemplate(SkinSettingsTemplate):
     """
 
     group_list_id = '21'
-    # The off-screen lists sit outside the window but stay visible, as hidden containers stop updating their items.
-    view_position = {'left': '-10000', 'top': '-10000', 'width': '1', 'height': '1'}
-    view_layouts = ('itemlayout', 'focusedlayout')
 
-    @staticmethod
-    def get_static_item_element(item):
-        element = ET.Element('item')
-        element.extend(TemplateControl.get_override_element(*tag) for tag in item.tags)
-        return element
-
-    def get_content_element(self, items):
-        element = ET.Element('content')
-        element.extend(self.get_static_item_element(item) for item in items)
-        return element
-
-    def get_view_element(self, view):
-        element = ET.Element('control', {'type': 'list', 'id': str(view.control_id)})
-        element.extend(TemplateControl.get_override_element(tag, text, {}) for tag, text in self.view_position.items())
-        element.extend(ET.Element(tag, {'width': '1', 'height': '1'}) for tag in self.view_layouts)
-        element.append(self.get_content_element(view.items))
-        return element
-
-    @cached_property
-    def view_elements(self):
-        """Off-screen lists of the groups, which go first so Kodi updates them before the group list reads them."""
-        return self.get_view_elements()
-
-    def get_view_elements(self):
-        return [self.get_view_element(view) for view in self.definition.group_views]
+    def get_offscreen_lists(self):
+        return self.definition.group_views + super().get_offscreen_lists()
 
     @staticmethod
     def get_click_element(button):
@@ -156,9 +167,7 @@ class GroupListTemplate(SkinSettingsTemplate):
     def get_document(self):
         root = super().get_document()
         self.fill_group_list()
-        controls = root.find('controls')
-        controls[0:0] = self.view_elements
-        controls.append(self.get_click_element(self.definition.group_click))
+        root.find('controls').append(self.get_click_element(self.definition.group_click))
         return root
 
 

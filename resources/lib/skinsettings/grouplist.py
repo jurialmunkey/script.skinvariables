@@ -4,6 +4,7 @@ from itertools import product
 import xbmc
 from jurialmunkey.ftools import cached_property
 from resources.lib.skinsettings.items import PROPERTY_PREFIX, SkinSettingsGroup, get_label_info
+from resources.lib.skinsettings.staticitems import OffscreenList, StaticItem
 
 
 # Kodi keeps clicks on 2 to 4 from scripts and the template removes 7 to 18, so the group list avoids both.
@@ -97,11 +98,10 @@ class DialogGroup(ListedGroup):
         return [DirectGroupListItem(self, states) for states in product(*flag_states)]
 
 
-class GroupView:
+class GroupView(OffscreenList):
     """Off-screen list written for a group with an item for each of its settings, shown while the setting is in view.
 
-    Kodi counts and labels the settings in view, which the group list items read. A hidden container stops updating its
-    items, so the list is placed outside the window instead.
+    Kodi counts and labels the settings in view, which the group list items read.
     """
 
     control_id_start = GROUP_VIEW_ID_START
@@ -134,41 +134,8 @@ class GroupView:
     def get_label2(self):
         return ''.join(self.get_label_info(position) for position in range(len(self.group.settings)))
 
-    @cached_property
-    def items(self):
-        return self.get_items()
-
     def get_items(self):
         return [GroupViewItem(setting) for setting in self.group.settings]
-
-
-class StaticItem:
-    """Static list item that the template writes. Tags are (tag, text, attrib) in the order they are written."""
-
-    @cached_property
-    def tags(self):
-        return self.get_tags()
-
-    def get_tags(self):
-        raise NotImplementedError
-
-    def get_visible_conditions(self):
-        raise NotImplementedError
-
-    @cached_property
-    def visible(self):
-        return self.get_visible()
-
-    def get_visible(self):
-        return ' + '.join(f'[{condition}]' for condition in self.get_visible_conditions())
-
-    @cached_property
-    def visible_tags(self):
-        """Visible tag of the item, left out when the item has no conditions so it always shows."""
-        return self.get_visible_tags()
-
-    def get_visible_tags(self):
-        return [('visible', self.visible, {})] if self.visible else []
 
 
 class GroupViewItem(StaticItem):

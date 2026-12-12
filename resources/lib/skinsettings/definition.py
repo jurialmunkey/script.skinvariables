@@ -13,6 +13,7 @@ from resources.lib.skinsettings.items import (
     link_settings,
 )
 from resources.lib.skinsettings.search import SearchDisabled, get_search
+from resources.lib.skinsettings.viewbounds import BottomViewBound, TopViewBound
 
 
 class SkinSettingsDefinition:
@@ -109,6 +110,14 @@ class SkinSettingsDefinition:
         return sorted(self.settings, key=lambda setting: setting.order)
 
     @cached_property
+    def view_bounds(self):
+        """Off-screen lists of the focusable settings in view, whose first items are the top and bottom settings."""
+        return self.get_view_bounds()
+
+    def get_view_bounds(self):
+        return [bound_class(self.ordered_settings) for bound_class in (TopViewBound, BottomViewBound)]
+
+    @cached_property
     def controls(self):
         return self.get_controls()
 
@@ -174,3 +183,7 @@ class GroupDialogDefinition(GroupListDefinition):
     """Definition of the dialog group mode, whose groups show their settings in a dialog or act as their setting."""
 
     group_class = DialogGroup
+
+    def get_view_bounds(self):
+        # The settings window lists no settings and each group dialog holds only its own, so the skin needs no bounds.
+        return []
