@@ -51,6 +51,10 @@ class SettingsWindowMixin(SettingsListMixin):
     def settings_search(self):
         raise NotImplementedError
 
+    @property
+    def search_view(self):
+        return self.definition.search.get_view(self)
+
     def update_search(self):
         self.set_properties(self.settings_search.properties)
 
@@ -69,6 +73,8 @@ class SettingsWindowMixin(SettingsListMixin):
         self.definition.search.onchangesearch(self)
 
     def clear_search(self):
+        if not (self.search_query or self.search_tag):
+            return
         self.search_query = ''
         self.search_tag = ''
         self.update_search()
@@ -84,7 +90,7 @@ class SettingsWindowMixin(SettingsListMixin):
         # Selecting the search view first lets the tags reflect the settings that the search shows.
         self.definition.search.onchoosetag(self)
         tag_settings = self.definition.search.get_tag_settings(self, self.definition.settings)
-        tags = SettingsTags(self.settings_search, tag_settings, self.window_id)
+        tags = SettingsTags(self.settings_search, tag_settings, self.window_id, self.search_view)
         position = xbmcgui.Dialog().select(heading, tags.labels, preselect=tags.preselect)
         if position == -1:
             return
@@ -104,7 +110,7 @@ class SettingsWindowMixin(SettingsListMixin):
         return self.definition.ordered_settings
 
     def set_view_bounds(self):
-        self.set_properties(SettingsViewBounds(self.view_settings, self.window_id).properties)
+        self.set_properties(SettingsViewBounds(self.view_settings, self.window_id, self.search_view).properties)
 
     def change_view(self):
         """Update the window after the settings in view can have changed."""
@@ -152,7 +158,6 @@ class SkinSettingsWindow(SettingsWindowMixin, ScriptWindow):
             return
         self.set_properties(self.get_category_properties(key))
         self.definition.search.onchangecategory(self)
-        self.change_view()
 
     @property
     def settings_search(self):
@@ -244,12 +249,18 @@ class SkinSettingsGroupListWindow(SkinSettingsWindow):
         """Key of the selected group."""
         return self.getProperty(GROUP_PROPERTY)
 
+    @property
+    def view_settings(self):
+        group = self.definition.groups_by_key.get(self.group)
+        return group.settings if group else ()
+
     def get_available_groups(self):
-        return self.available_groups_class(self.definition.ordered_groups, self.window_id).groups
+        return self.available_groups_class(self.definition.ordered_groups, self.window_id, self.search_view).groups
 
     def get_group_position(self, groups):
         """Position of the selected group among the groups, or else of the first group."""
-        return next((position for position, group in enumerate(groups) if group.key == self.group), 0)
+        selected = self.group
+        return next((position for position, group in enumerate(groups) if group.key == selected), 0)
 
     def list_groups(self, groups):
         position = self.get_group_position(groups)
@@ -258,9 +269,13 @@ class SkinSettingsGroupListWindow(SkinSettingsWindow):
         self.group_list.select(self, position)
         self.setProperty(GROUP_PROPERTY, groups[position].key if groups else '')
 
+    def refresh_listed_groups(self):
+        """Update the listed groups in place when the group list is not filled again."""
+
     def update_groups(self):
         groups = self.get_available_groups()
         if groups == self.listed_groups:
+            self.refresh_listed_groups()
             return
         self.list_groups(groups)
 
@@ -358,6 +373,9 @@ class SkinSettingsGroupDialogWindow(SkinSettingsGroupListWindow):
         dialog.close()
         self.show_dialog(dialog.properties, dialog.view_state)
 
+    def set_view_bounds(self):
+        """Settings show in the dialog rather than this window so this window has no setting controls to bound."""
+
     def refresh_direct_groups(self):
         """Update the state of the listed direct groups, which the group list is not filled again for."""
         direct_groups = [
@@ -368,8 +386,7 @@ class SkinSettingsGroupDialogWindow(SkinSettingsGroupListWindow):
         for position, group in direct_groups:
             group.refresh_listitem(self.group_list.get_listitem(self, position))
 
-    def change_view(self):
-        super().change_view()
+    def refresh_listed_groups(self):
         self.refresh_direct_groups()
 
     def close_dialog(self):

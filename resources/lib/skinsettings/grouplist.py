@@ -120,7 +120,7 @@ class DirectGroupInView(GroupInView):
 
     @property
     def is_enabled(self):
-        return self.visibility.is_visible(self.setting.enabled_condition)
+        return self.setting.is_enabled(self.visibility)
 
     @property
     def direct_properties(self):
@@ -143,10 +143,21 @@ class AvailableGroups(SettingsVisibility):
     """Groups with settings in the current view, whichever group is selected. Checks groups in place of settings."""
 
     def get_settings_in_view(self, group):
-        return tuple(setting for setting in group.settings if self.is_visible(setting.available))
+        return tuple(setting for setting in group.settings if self.is_available(setting))
 
-    def get_group_in_view(self, group):
-        return GroupInView(group, self.get_settings_in_view(group))
+    def get_group_in_view(self, group, settings):
+        return GroupInView(group, settings)
+
+    @cached_property
+    def group_settings(self):
+        return self.get_group_settings()
+
+    def get_group_settings(self):
+        return [
+            (group, self.get_settings_in_view(group))
+            for group in self.settings
+            if self.is_available(group)
+        ]
 
     @cached_property
     def groups(self):
@@ -154,9 +165,9 @@ class AvailableGroups(SettingsVisibility):
 
     def get_groups(self):
         return tuple(
-            self.get_group_in_view(group)
-            for group in self.settings
-            if self.is_visible(group.visible)
+            self.get_group_in_view(group, settings)
+            for group, settings in self.group_settings
+            if settings
         )
 
 
@@ -169,11 +180,10 @@ class DialogAvailableGroups(AvailableGroups):
     def is_direct(group, settings):
         return group.allows_direct and len(settings) == 1 and settings[0].can_act_directly
 
-    def get_group_in_view(self, group):
-        settings = self.get_settings_in_view(group)
+    def get_group_in_view(self, group, settings):
         if self.is_direct(group, settings):
             return DirectGroupInView(group, settings, self)
-        return GroupInView(group, settings)
+        return super().get_group_in_view(group, settings)
 
 
 class GroupListControl:

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 # License: GPL v.3 https://www.gnu.org/copyleft/gpl.html
+import re
 import xbmc
 from jurialmunkey.ftools import cached_property
 from resources.lib.scriptwindow.items import ScriptWindowItem
@@ -15,6 +16,8 @@ SEARCH_PROPERTY_PREFIX = f'{PROPERTY_PREFIX}.Search'
 CATEGORY_ID_START = -200
 GROUP_ID_START = -100000
 SETTING_ID_START = -200000
+
+STATIC_LABEL_REGEX = re.compile(r'^(?:[^$]+|\$LOCALIZE\[\d+\])*$')
 
 
 def get_label_text(label):
@@ -34,6 +37,25 @@ def get_flag(value):
 def get_label_info(label):
     """Format a skin label to resolve inside other label text. Kodi only localizes ids given as a full label."""
     return f'$LOCALIZE[{label}]' if label.isdigit() else label
+
+
+class SkinLabel:
+    """Skin label that caches its resolved text unless it contains dynamic infolabels or variables."""
+
+    def __init__(self, label):
+        self.label = str(label)
+
+    @cached_property
+    def is_static(self):
+        return bool(STATIC_LABEL_REGEX.match(self.label))
+
+    @cached_property
+    def static_text(self):
+        return get_label_text(self.label)
+
+    @property
+    def text(self):
+        return self.static_text if self.is_static else get_label_text(self.label)
 
 
 class DefinitionEntries:
@@ -76,13 +98,21 @@ class DefinitionItem(ScriptWindowItem):
     def description(self):
         return str(self.meta.get('description', ''))
 
+    @cached_property
+    def skin_label(self):
+        return SkinLabel(self.label)
+
+    @cached_property
+    def skin_description(self):
+        return SkinLabel(self.description)
+
     @property
     def label_text(self):
-        return get_label_text(self.label)
+        return self.skin_label.text
 
     @property
     def description_text(self):
-        return get_label_text(self.description)
+        return self.skin_description.text
 
     @cached_property
     def order(self):
@@ -255,9 +285,13 @@ class SkinSetting(SettingsListItem):
         # Settings carry the tags of their group so tagging a group tags each of its settings.
         return list(dict.fromkeys(self.group.tags + super().get_tags()))
 
+    @cached_property
+    def skin_tags(self):
+        return [SkinLabel(tag) for tag in self.tags]
+
     @property
     def tag_texts(self):
-        return [get_label_text(tag) for tag in self.tags]
+        return [tag.text for tag in self.skin_tags]
 
     @property
     def search_text(self):
@@ -316,6 +350,9 @@ class ButtonSetting(SkinSetting):
     def enabled_condition(self):
         return str(self.meta.get('enabled', 'true'))
 
+    def is_enabled(self, visibility):
+        return visibility.is_meta_visible(self, 'enabled')
+
     def run_onclick(self):
         """Run the onclick builtins in place of the skin, such as for a group list item acting as the setting."""
         self.onclick_actions.run()
@@ -325,7 +362,7 @@ class ButtonSetting(SkinSetting):
         return {
             'SettingType': self.template,
             'SettingLabel2': get_label_text(visibility.get_window_condition(self.label2)),
-            'SettingEnabled': get_flag(visibility.is_visible(self.enabled_condition)),
+            'SettingEnabled': get_flag(self.is_enabled(visibility)),
         }
 
 
@@ -337,6 +374,9 @@ class RadioButtonSetting(ButtonSetting):
     def selected_condition(self):
         return str(self.meta.get('selected', 'false'))
 
+    def is_selected(self, visibility):
+        return 'selected' in self.meta and visibility.is_visible(self.selected_condition)
+
     def get_direct_properties(self, visibility):
-        selected = get_flag(visibility.is_visible(self.selected_condition))
+        selected = get_flag(self.is_selected(visibility))
         return {**super().get_direct_properties(visibility), 'SettingSelected': selected}

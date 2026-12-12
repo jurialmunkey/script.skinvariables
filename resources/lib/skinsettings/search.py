@@ -28,6 +28,83 @@ BOTTOM_CONTROL_PROPERTY = f'{PROPERTY_PREFIX}.BottomControlID'
 WINDOW_PROPERTY_REGEX = re.compile(r'\bWindow\.Property\(', re.IGNORECASE)
 
 
+class CategoryView:
+    """Checks whether items belong to the selected category of a window."""
+
+    def __init__(self, category):
+        self.category = category
+
+    def is_in_category(self, item):
+        return item.category.key.casefold() == self.category.casefold()
+
+    def is_shown(self, item):
+        return self.is_in_category(item)
+
+
+class SearchCategoryView(CategoryView):
+    """Shows items of the selected category, or matching items while the search category is selected."""
+
+    def __init__(self, category, search_key, settings_search):
+        super().__init__(category)
+        self.is_search_category = category.casefold() == search_key.casefold()
+        self.settings_search = settings_search
+
+    def is_match(self, item):
+        return item in self.settings_search.matched_items
+
+    def is_shown(self, item):
+        return self.is_in_category(item) or (self.is_search_category and self.is_match(item))
+
+
+class LocalSearchView(CategoryView):
+    """Shows items of the selected category while no search filter is active or while they match."""
+
+    def __init__(self, category, settings_search):
+        super().__init__(category)
+        self.settings_search = settings_search
+
+    @cached_property
+    def is_inactive(self):
+        return not (self.settings_search.query_text or self.settings_search.tag_text)
+
+    def is_match(self, item):
+        return item in self.settings_search.matched_items
+
+    def is_search_match(self, item):
+        return self.is_inactive or self.is_match(item)
+
+    def is_shown(self, item):
+        return self.is_in_category(item) and self.is_search_match(item)
+
+
+class GlobalSearchView(LocalSearchView):
+    """Shows items of the selected category while no search filter is active, otherwise matching items."""
+
+    def is_category_shown(self, item):
+        return self.is_in_category(item) and self.is_inactive
+
+    def is_shown(self, item):
+        return self.is_category_shown(item) or self.is_match(item)
+
+
+class MixedGlobalSearchView(GlobalSearchView):
+    """Shows every item in the search category until filtered, or the selected category while unfiltered."""
+
+    def __init__(self, category, search_key, settings_search):
+        super().__init__(category, settings_search)
+        self.is_search_category = category.casefold() == search_key.casefold()
+
+    def is_shown(self, item):
+        return (self.is_search_category and self.is_search_match(item)) or self.is_category_shown(item)
+
+
+class MixedLocalSearchView(MixedGlobalSearchView):
+    """Filters the selected category, or every category while the search category is selected."""
+
+    def is_shown(self, item):
+        return (self.is_search_category or self.is_in_category(item)) and self.is_search_match(item)
+
+
 class SearchBase:
     """Search hooks used by the definition, template and window. The defaults add no search behaviour."""
 
@@ -45,6 +122,9 @@ class SearchBase:
 
     def get_shown_condition(self, item):
         return item.category.condition
+
+    def get_view(self, window):
+        return CategoryView(window.category)
 
     def onchangecategory(self, window):
         pass
@@ -125,9 +205,13 @@ class SearchCategory(SearchEditControl, SearchMode, SkinSettingsCategory):
     def get_shown_condition(self, item):
         return f'[{item.category.condition}] | [{self.condition} + {item.match_condition}]'
 
+    def get_view(self, window):
+        return SearchCategoryView(window.category, self.key, window.settings_search)
+
     def onchoosetag(self, window):
         # Matching settings only show in the search category so choosing a tag selects it.
         window.set_category(self.key)
+        window.change_view()
 
     def onrestore(self, window):
         window.set_text(self.control_id, window.search_query)
@@ -158,8 +242,12 @@ class LocalSearch(SearchMode):
     def get_shown_condition(self, item):
         return f'[{item.category.condition}] + [[{self.inactive_condition}] | [{item.match_condition}]]'
 
+    def get_view(self, window):
+        return LocalSearchView(window.category, window.settings_search)
+
     def onchangecategory(self, window):
-        window.set_text(self.edit.control_id, '')
+        if window.search_query:
+            window.set_text(self.edit.control_id, '')
         window.clear_search()
 
     def onrestore(self, window):
@@ -185,6 +273,9 @@ class GlobalSearch(LocalSearch):
 
     def get_shown_condition(self, item):
         return f'[[{item.category.condition}] + [{self.inactive_condition}]] | [{item.match_condition}]'
+
+    def get_view(self, window):
+        return GlobalSearchView(window.category, window.settings_search)
 
     def onreturncategory(self, window):
         # Results replace the settings of the selected category so returning to it shows its settings again.
@@ -268,9 +359,13 @@ class MixedSearchScope:
 
     property_value = ''
     toggle_value = ''
+    view_class = None
 
     def __init__(self, search):
         self.search = search
+
+    def get_view(self, window):
+        return self.view_class(window.category, self.search.search_category.key, window.settings_search)
 
     def get_tag_settings(self, window, settings):
         raise NotImplementedError
@@ -283,6 +378,7 @@ class MixedGlobalScope(MixedSearchScope):
     """Searches every category. Entering a search or tag selects the search category to show the results."""
 
     toggle_value = 'true'
+    view_class = MixedGlobalSearchView
 
     def get_tag_settings(self, window, settings):
         return settings
@@ -297,6 +393,7 @@ class MixedLocalScope(MixedSearchScope):
     """Filters the selected category. The search category still filters every category and keeps the search."""
 
     property_value = 'true'
+    view_class = MixedLocalSearchView
 
     def get_tag_settings(self, window, settings):
         return [
@@ -363,6 +460,9 @@ class MixedSearch(GlobalSearch):
         search_condition = f'[{self.inactive_condition}] | [{item.match_condition}]'
         category_condition = f'[{item.category.condition}] + [{self.inactive_condition}]'
         return f'[[{results_condition}] + [{search_condition}]] | [{category_condition}]'
+
+    def get_view(self, window):
+        return self.get_scope(window).get_view(window)
 
     def is_search_category(self, window):
         return window.category == self.search_category.key
@@ -472,6 +572,14 @@ class SettingsSearch:
         return self.query.lower().split()
 
     @cached_property
+    def query_text(self):
+        return ' '.join(self.terms)
+
+    @cached_property
+    def tag_text(self):
+        return get_label_text(self.tag)
+
+    @cached_property
     def is_active(self):
         return bool(self.terms or self.tag)
 
@@ -524,8 +632,8 @@ class SettingsSearch:
 
     def get_properties(self):
         return {
-            QUERY_PROPERTY: ' '.join(self.terms),
-            TAG_PROPERTY: get_label_text(self.tag),
+            QUERY_PROPERTY: self.query_text,
+            TAG_PROPERTY: self.tag_text,
             **self.match_properties,
         }
 
@@ -533,9 +641,10 @@ class SettingsSearch:
 class SettingsVisibility:
     """Evaluates the conditions of settings against the window. Evaluate after the view properties are set."""
 
-    def __init__(self, settings, window_id):
+    def __init__(self, settings, window_id, search_view=None):
         self.settings = settings
         self.window_id = window_id
+        self.search_view = search_view
 
     def get_window_condition(self, condition):
         # Kodi evaluates script conditions against the topmost modal dialog when one is open, such as the keyboard.
@@ -544,9 +653,22 @@ class SettingsVisibility:
     def is_visible(self, condition):
         return xbmc.getCondVisibility(self.get_window_condition(condition))
 
+    def is_meta_visible(self, item, key='visible'):
+        return key not in item.meta or self.is_visible(str(item.meta[key]))
+
+    def is_available(self, item):
+        if self.search_view is None:
+            return self.is_visible(item.available)
+        return self.search_view.is_shown(item) and self.is_meta_visible(item)
+
 
 class SettingsViewBounds(SettingsVisibility):
     """Finds the first and last focusable settings in the current view."""
+
+    def is_focusable(self, setting):
+        if self.search_view is None:
+            return self.is_visible(setting.focusable_condition)
+        return self.is_available(setting) and self.is_meta_visible(setting, 'enabled')
 
     @cached_property
     def focusable_ids(self):
@@ -556,7 +678,7 @@ class SettingsViewBounds(SettingsVisibility):
         return [
             setting.control_id
             for setting in self.settings
-            if self.is_visible(setting.focusable_condition)
+            if self.is_focusable(setting)
         ]
 
     @cached_property
@@ -576,8 +698,8 @@ class SettingsTags(SettingsVisibility):
 
     clear_label_id = 231
 
-    def __init__(self, search, settings, window_id):
-        super().__init__(settings, window_id)
+    def __init__(self, search, settings, window_id, search_view=None):
+        super().__init__(settings, window_id, search_view)
         self.search = search
 
     @cached_property
@@ -588,7 +710,7 @@ class SettingsTags(SettingsVisibility):
         if not self.search.terms:
             return self.settings
         # Settings of every group in view count, including groups that a group list does not show.
-        return [setting for setting in self.settings if self.is_visible(setting.available)]
+        return [setting for setting in self.settings if self.is_available(setting)]
 
     @cached_property
     def tags(self):
