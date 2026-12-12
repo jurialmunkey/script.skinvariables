@@ -67,3 +67,11 @@ class SavedViewState(SkinSettingsViewState):
     def apply(self, window):
         window.restore_view(self.category, self.query, self.tag, self.properties)
         window.restore_focus(self.category, self.focus_id)
+
+
+class GroupSavedViewState(SavedViewState):
+    """Saved view of a settings window with a group list, which selects the saved group again."""
+
+    def __init__(self, *args, group=''):
+        super().__init__(*args)
+        self.group = group

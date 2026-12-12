@@ -12,10 +12,10 @@ SETTINGS_LIST_ID = 5
 # Container and control infolabels do not find controls with negative ids, so the generated ids are positive.
 GROUP_VIEW_ID_START = 410000
 GROUP_CLICK_ID = 420000
-GROUP_PROPERTY = f'{PROPERTY_PREFIX}.Group'
-GROUP_LABEL_PROPERTY = f'{GROUP_PROPERTY}.Label'
-GROUP_DESCRIPTION_PROPERTY = f'{GROUP_PROPERTY}.Description'
-GROUP_ICON_PROPERTY = f'{GROUP_PROPERTY}.Icon'
+GROUP_PROPERTY_PREFIX = f'{PROPERTY_PREFIX}.Group'
+GROUP_LABEL_PROPERTY = f'{GROUP_PROPERTY_PREFIX}.Label'
+GROUP_DESCRIPTION_PROPERTY = f'{GROUP_PROPERTY_PREFIX}.Description'
+GROUP_ICON_PROPERTY = f'{GROUP_PROPERTY_PREFIX}.Icon'
 GROUP_KEY_INFOLABEL = f'Container({GROUP_LIST_ID}).ListItem.Property(Key)'
 
 
@@ -62,15 +62,15 @@ class ListedGroup(SkinSettingsGroup):
 
 
 class DialogGroup(ListedGroup):
-    """Group of the dialog group mode. Its settings show in a dialog, which is given the group as a window property.
+    """Group of the dialog group mode. Its settings show in a dialog written for the group, which holds no others.
 
     A group that allows it acts as its setting when its definition has only that setting. Clicking the group runs the
     setting in place of opening its settings, and its group list item carries the setting's type, secondary label and
     state.
     """
 
-    def get_selected_condition(self):
-        return f'String.IsEqual(Window.Property({GROUP_PROPERTY}),{self.key})'
+    def get_setting_visible(self, setting):
+        return setting.available
 
     @cached_property
     def is_direct(self):

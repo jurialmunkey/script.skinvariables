@@ -80,9 +80,16 @@ class ScriptWindowController:
         for window_file in self.window_files:
             window_file.write()
 
+    @cached_property
+    def filename(self):
+        """Name of the window file that Kodi loads the window from."""
+        return self.get_filename()
+
+    def get_filename(self):
+        return self.window_file_class.filename
+
     def get_window(self, **kwargs):
-        filename = self.window_file_class.filename
-        return self.window_class(filename, self.scriptpath, 'Default', '1080i', **self.window_kwargs, **kwargs)
+        return self.window_class(self.filename, self.scriptpath, 'Default', '1080i', **self.window_kwargs, **kwargs)
 
     def get_result(self, window):
         return None

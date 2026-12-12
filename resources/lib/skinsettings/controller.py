@@ -45,12 +45,25 @@ class GroupDialogWindowFile(GroupListWindowFile):
 
 
 class SkinSettingsDialogFile(SkinSettingsWindowFile):
-    """Dialog of the dialog group mode, which the skin must supply a template for."""
+    """Dialog of a group in the dialog group mode, which the skin must supply a template for."""
 
-    filename = 'script-skinvariables-skinsettings-dialog-generated.xml'
+    filename_format = 'script-skinvariables-skinsettings-dialog-{}-generated.xml'
+
+    def __init__(self, folder, definition, group):
+        super().__init__(folder, definition)
+        self.group = group
+
+    @classmethod
+    def get_filename(cls, group):
+        # The definition gives the group keys, which can hold characters that file names cannot, so the rank names it.
+        return cls.filename_format.format(group.rank)
+
+    @property
+    def filename(self):
+        return self.get_filename(self.group)
 
     def get_template(self):
-        return GroupDialogTemplate(self.folder, self.definition)
+        return GroupDialogTemplate(self.folder, self.definition, self.group)
 
 
 class DefinitionWindowController(ScriptWindowController):
@@ -66,13 +79,33 @@ class DefinitionWindowController(ScriptWindowController):
 
 
 class SkinSettingsDialogController(DefinitionWindowController):
-    """Writes the dialog of the dialog group mode and builds it for the settings window, which shows it."""
+    """Writes the dialog of a group in the dialog group mode when the group first opens, and builds it for the settings
+    window, which shows it. The dialog is written once each time the settings run, so it follows the definition.
+    """
 
     window_file_class = SkinSettingsDialogFile
     window_class = SkinSettingsDialog
 
-    def __init__(self, definition):
+    def __init__(self, definition, group):
         self.definition = definition
+        self.group = group
+        self.is_written = False
+
+    def get_window_file(self, folder):
+        return self.window_file_class(folder, self.definition, self.group)
+
+    def get_filename(self):
+        return self.window_file_class.get_filename(self.group)
+
+    def write(self):
+        if self.is_written:
+            return
+        super().write()
+        self.is_written = True
+
+    def get_window(self, **kwargs):
+        self.write()
+        return super().get_window(**kwargs)
 
 
 class SkinSettingsController(DefinitionWindowController):
@@ -112,15 +145,18 @@ class SkinSettingsGroupDialogController(SkinSettingsGroupListController):
     definition_class = GroupDialogDefinition
 
     @cached_property
-    def dialog_controller(self):
-        return SkinSettingsDialogController(self.definition)
+    def dialog_controllers(self):
+        """Controllers of the group dialogs by group key."""
+        return self.get_dialog_controllers()
+
+    def get_dialog_controllers(self):
+        return {
+            group.key: SkinSettingsDialogController(self.definition, group)
+            for group in self.definition.ordered_groups
+        }
 
     def get_window_kwargs(self):
-        return {**super().get_window_kwargs(), 'dialog_controller': self.dialog_controller}
-
-    def write(self):
-        super().write()
-        self.dialog_controller.write()
+        return {**super().get_window_kwargs(), 'dialog_controllers': self.dialog_controllers}
 
 
 # Controllers by the groups param. Group labels are shown in the settings list when the param is not given.

@@ -79,8 +79,11 @@ class SkinSettingsTemplate(ScriptWindowTemplate):
         """Hidden labels that the search conditions of the settings read, in the window that evaluates them."""
         return self.get_search_label_elements()
 
+    def get_search_labels(self):
+        return self.definition.search_labels
+
     def get_search_label_elements(self):
-        return [self.get_search_label_element(search_label) for search_label in self.definition.search_labels]
+        return [self.get_search_label_element(search_label) for search_label in self.get_search_labels()]
 
     def get_document(self):
         # Elements are cloned from the default templates before those are removed.
@@ -176,13 +179,20 @@ class GroupDialogWindowTemplate(RequiredTemplateMixin, GroupListTemplate):
 
 
 class GroupDialogTemplate(RequiredTemplateMixin, SkinSettingsTemplate):
-    """Builds the dialog that shows the settings of the group opened from the settings window."""
+    """Builds the dialog that shows the settings of a group opened from the settings window."""
 
     filename = 'script-skinvariables-skinsettings-dialog.xml'
 
+    def __init__(self, folder, definition, group):
+        super().__init__(folder, definition)
+        self.group = group
+
     def get_settings_elements(self):
-        # Search controls stay in the settings window, so the dialog only lists settings.
-        return [self.get_element(setting) for setting in self.definition.ordered_settings]
+        # Search controls stay in the settings window, so the dialog only lists the settings of the group.
+        return [self.get_element(setting) for setting in self.group.settings]
+
+    def get_search_labels(self):
+        return self.definition.search.get_search_labels(self.group.settings)
 
     def get_list_elements(self):
         return {self.settings_list_id: self.settings_elements}

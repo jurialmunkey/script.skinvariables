@@ -8,12 +8,16 @@ from resources.lib.skinsettings.grouplist import (
     GROUP_CLICK_ID,
     GROUP_KEY_INFOLABEL,
     GROUP_LIST_ID,
-    GROUP_PROPERTY,
     SETTINGS_LIST_ID,
 )
 from resources.lib.skinsettings.items import CATEGORY_LABEL_PROPERTY, CATEGORY_PROPERTY
 from resources.lib.skinsettings.search import SettingsSearch, SettingsTags, SettingsVisibility
-from resources.lib.skinsettings.state import ControlFocus, SavedViewState, SkinSettingsViewState
+from resources.lib.skinsettings.state import (
+    ControlFocus,
+    GroupSavedViewState,
+    SavedViewState,
+    SkinSettingsViewState,
+)
 
 
 DESCRIPTION_CONTROL_ID = 6
@@ -106,6 +110,8 @@ class SettingsWindowMixin(SettingsListMixin):
 class SkinSettingsWindow(SettingsWindowMixin, ScriptWindow):
     """Settings window that shows the settings of the selected category."""
 
+    saved_view_class = SavedViewState
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Kodi runs the queued callbacks while the restore waits for focus, including the focus events of the restore.
@@ -175,13 +181,17 @@ class SkinSettingsWindow(SettingsWindowMixin, ScriptWindow):
         """Window properties of the view that a saved view restores."""
         return self.definition.search.get_state_properties(self)
 
+    def get_saved_view_kwargs(self):
+        return {}
+
     def get_saved_view(self, focus_id):
-        return SavedViewState(
+        return self.saved_view_class(
             self.category,
             self.search_query,
             self.search_tag,
             self.get_state_properties(),
             focus_id,
+            **self.get_saved_view_kwargs(),
         )
 
     def save_view(self, control_id):
@@ -208,6 +218,8 @@ class SkinSettingsGroupListWindow(SkinSettingsWindow):
     Kodi fills the group list with the groups in view from the static items that the template writes, and keeps the
     selected group selected while it stays in view. The script reads the selected group from the list when it needs it.
     """
+
+    saved_view_class = GroupSavedViewState
 
     @property
     def group_list(self):
@@ -236,12 +248,12 @@ class SkinSettingsGroupListWindow(SkinSettingsWindow):
         self.show_group()
         self.open_group()
 
-    def get_state_properties(self):
-        return {**super().get_state_properties(), GROUP_PROPERTY: self.group}
+    def get_saved_view_kwargs(self):
+        return {'group': self.group}
 
     def restore_controls(self):
-        # The saved view gives the selected group as a window property.
-        self.group_list.select(self, self.getProperty(GROUP_PROPERTY))
+        # Restoring the controls is part of applying the saved view, which is the view state of the window.
+        self.group_list.select(self, self.view_state.group)
 
     def save_view(self, control_id):
         # Group list items click a hidden button, which cannot take focus, so the view focuses the group list instead.
@@ -258,29 +270,32 @@ class SkinSettingsGroupListWindow(SkinSettingsWindow):
 class SkinSettingsGroupDialogWindow(SkinSettingsGroupListWindow):
     """Group list window that opens the settings of a clicked group in a separate dialog supplied by the skin.
 
-    The dialog is shown without waiting for it to close, so the window keeps running the callbacks of both. The dialog
-    is given the view properties that the visibility of its settings reads. A skin reload closes the dialog and
-    initialises the window again, which restores its view and then opens a new dialog on the same settings.
+    The dialog of each group is written when the group first opens and holds only its settings. It is shown without
+    waiting for it to close, so the window keeps running the callbacks of both, and is given the properties that the
+    conditions of its settings and its header read. A skin reload closes the dialog and initialises the window again,
+    which restores its view and then opens a new dialog on the same group.
 
     Groups that act as their setting run it when clicked in place of opening their settings.
     """
 
-    def __init__(self, *args, dialog_controller=None, **kwargs):
+    def __init__(self, *args, dialog_controllers=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.dialog_controller = dialog_controller
-        # Dialog of the opened group until the dialog is closed.
+        self.dialog_controllers = dialog_controllers
+        # Dialog of the opened group and its controller until the dialog is closed.
         self.settings_dialog = None
+        self.dialog_controller = None
 
     def get_dialog_properties(self):
         return {
             **self.settings_search.properties,
             **self.get_category_properties(self.category),
-            **self.get_state_properties(),
+            **self.definition.search.get_view_properties(self),
             **self.selected_group.header_properties,
         }
 
-    def show_dialog(self, properties, view_state):
-        self.settings_dialog = self.dialog_controller.get_window(
+    def show_dialog(self, dialog_controller, properties, view_state):
+        self.dialog_controller = dialog_controller
+        self.settings_dialog = dialog_controller.get_window(
             properties=properties,
             view_state=view_state,
             onclose=self.close_dialog,
@@ -295,16 +310,17 @@ class SkinSettingsGroupDialogWindow(SkinSettingsGroupListWindow):
         if group.is_direct:
             self.run_direct(group)
             return
-        self.show_dialog(self.get_dialog_properties(), SkinSettingsViewState())
+        self.show_dialog(self.dialog_controllers[group.key], self.get_dialog_properties(), SkinSettingsViewState())
 
     def reopen_dialog(self):
         """Open a new dialog on the settings and focus of the dialog that the skin reload closed."""
         dialog = self.settings_dialog
         dialog.close()
-        self.show_dialog(dialog.properties, dialog.view_state)
+        self.show_dialog(self.dialog_controller, dialog.properties, dialog.view_state)
 
     def close_dialog(self):
         self.settings_dialog = None
+        self.dialog_controller = None
 
     def onInit(self):
         super().onInit()

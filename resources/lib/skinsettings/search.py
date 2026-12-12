@@ -124,6 +124,10 @@ class SearchBase:
         """Settings whose tags the tags button lists."""
         return settings
 
+    def get_view_properties(self, window):
+        """Window properties of the search mode that the conditions of the settings read."""
+        return {}
+
     def get_state_properties(self, window):
         """Window properties of the search mode that a saved view restores."""
         return {}
@@ -487,8 +491,11 @@ class MixedSearch(GlobalSearch):
     def get_tag_settings(self, window, settings):
         return self.get_scope(window).get_tag_settings(window, settings)
 
+    def get_view_properties(self, window):
+        return {SCOPE_PROPERTY: window.getProperty(SCOPE_PROPERTY)}
+
     def get_state_properties(self, window):
-        return {SCOPE_PROPERTY: window.getProperty(SCOPE_PROPERTY), **self.search_category.get_state_properties(window)}
+        return {**self.get_view_properties(window), **self.search_category.get_state_properties(window)}
 
 
 class SearchEdit(SearchEditControl, DefinitionItem):
