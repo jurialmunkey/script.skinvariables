@@ -27,6 +27,7 @@ TERM_PROPERTIES = tuple(f'{SEARCH_PROPERTY_PREFIX}.Term.{number}' for number in 
 SCOPE_PROPERTY = f'{SEARCH_PROPERTY_PREFIX}.Local'
 STORED_QUERY_PROPERTY = f'{SEARCH_PROPERTY_PREFIX}.StoredQuery'
 STORED_TAG_PROPERTY = f'{SEARCH_PROPERTY_PREFIX}.StoredTag'
+RETURN_CATEGORY_PROPERTY = f'{SEARCH_PROPERTY_PREFIX}.ReturnCategory'
 TOP_CONTROL_PROPERTY = f'{PROPERTY_PREFIX}.TopControlID'
 BOTTOM_CONTROL_PROPERTY = f'{PROPERTY_PREFIX}.BottomControlID'
 WINDOW_PROPERTY_REGEX = re.compile(r'\bWindow\.Property\(', re.IGNORECASE)
@@ -281,6 +282,12 @@ class SearchAllCategory(SkinSettingsCategory):
     def onchangecategory(self, window):
         """Called by the mixed search when the selected category changes, before it clears the search."""
 
+    def onchangesearch(self, window):
+        """Called by the global scope of the mixed search when the search changes. A search selects the category."""
+        if not window.settings_search.is_active:
+            return
+        window.set_category(self.key)
+
     def get_state_properties(self, window):
         """Window properties of the category that a saved view restores."""
         return {}
@@ -291,6 +298,9 @@ class SearchActiveCategory(SearchAllCategory):
 
     Changing category stores an active search and keeps the category shown. Selecting it again restores the stored
     search unless a new search selected it.
+
+    A new search that selects the category remembers the category it left. Clearing the search while the category is
+    still selected returns to the category left, which hides the search category again. Changing category forgets it.
     """
 
     stored_properties = (STORED_QUERY_PROPERTY, STORED_TAG_PROPERTY)
@@ -325,14 +335,42 @@ class SearchActiveCategory(SearchAllCategory):
             return
         window.restore_search(query, tag)
 
+    def set_return_category(self, window, key):
+        window.setProperty(RETURN_CATEGORY_PROPERTY, key)
+
+    def store_return_category(self, window):
+        # Later searches typed while the category is selected keep the category that the first search left.
+        if window.category == self.key:
+            return
+        self.set_return_category(window, window.category)
+
+    def select_return_category(self, window):
+        key = window.getProperty(RETURN_CATEGORY_PROPERTY)
+        self.set_return_category(window, '')
+        # A search category selected from the categories or by a restored search has no category to return to.
+        if not key or window.category != self.key:
+            return
+        window.set_category(key)
+
     def onchangecategory(self, window):
         if window.category == self.key:
             self.restore_search(window)
             return
+        self.set_return_category(window, '')
         self.store_search(window)
 
+    def onchangesearch(self, window):
+        if not window.settings_search.is_active:
+            self.select_return_category(window)
+            return
+        self.store_return_category(window)
+        super().onchangesearch(window)
+
     def get_state_properties(self, window):
-        return {name: window.getProperty(name) for name in self.stored_properties}
+        return {
+            RETURN_CATEGORY_PROPERTY: window.getProperty(RETURN_CATEGORY_PROPERTY),
+            **{name: window.getProperty(name) for name in self.stored_properties},
+        }
 
 
 class MixedSearchScope:
@@ -360,9 +398,7 @@ class MixedGlobalScope(MixedSearchScope):
         return settings
 
     def onchangesearch(self, window):
-        if not window.settings_search.is_active:
-            return
-        window.set_category(self.search.search_category.key)
+        self.search.search_category.onchangesearch(window)
 
 
 class MixedLocalScope(MixedSearchScope):
