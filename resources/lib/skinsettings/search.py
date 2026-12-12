@@ -300,7 +300,8 @@ class SearchActiveCategory(SearchAllCategory):
     search unless a new search selected it.
 
     A new search that selects the category remembers the category it left. Clearing the search while the category is
-    still selected returns to the category left, which hides the search category again. Changing category forgets it.
+    still selected returns to the category left, or to the first category when changing category forgot it, which
+    hides the search category again.
     """
 
     stored_properties = (STORED_QUERY_PROPERTY, STORED_TAG_PROPERTY)
@@ -344,11 +345,18 @@ class SearchActiveCategory(SearchAllCategory):
             return
         self.set_return_category(window, window.category)
 
+    def get_first_category(self, window):
+        return next(category.key for category in window.definition.categories if category is not self)
+
+    def get_return_category(self, window):
+        # A search category selected from the categories or by a restored search has no category left by the search,
+        # so it returns to the first category.
+        return window.getProperty(RETURN_CATEGORY_PROPERTY) or self.get_first_category(window)
+
     def select_return_category(self, window):
-        key = window.getProperty(RETURN_CATEGORY_PROPERTY)
+        key = self.get_return_category(window)
         self.set_return_category(window, '')
-        # A search category selected from the categories or by a restored search has no category to return to.
-        if not key or window.category != self.key:
+        if window.category != self.key:
             return
         window.set_category(key)
 
