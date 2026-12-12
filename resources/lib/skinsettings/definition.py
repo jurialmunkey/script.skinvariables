@@ -3,7 +3,7 @@
 from json import loads
 from jurialmunkey.ftools import cached_property
 from jurialmunkey.futils import load_filecontent
-from resources.lib.skinsettings.grouplist import GroupListControl, ListedGroup
+from resources.lib.skinsettings.grouplist import DialogGroup, GroupClickButton, GroupListControl, ListedGroup
 from resources.lib.skinsettings.items import (
     ButtonSetting,
     DefinitionEntries,
@@ -129,16 +129,48 @@ class GroupListDefinition(SkinSettingsDefinition):
         return GroupListControl()
 
     @cached_property
+    def group_click(self):
+        return GroupClickButton()
+
+    @cached_property
     def ordered_groups(self):
-        """Groups in the order their settings appear in the settings list."""
+        """Groups with settings in the order their settings appear in the settings list. Groups without settings are
+        never in view so the group list leaves them out."""
         return self.get_ordered_groups()
 
     def get_ordered_groups(self):
-        return tuple(sorted(self.groups, key=lambda group: group.order))
+        # Reading the settings adds them to their groups, which the group list items need.
+        return tuple(dict.fromkeys(setting.group for setting in self.ordered_settings))
+
+    @cached_property
+    def group_views(self):
+        """Off-screen lists of the settings in view for each group."""
+        return self.get_group_views()
+
+    def get_group_views(self):
+        return [group.view for group in self.ordered_groups]
+
+    @cached_property
+    def group_list_items(self):
+        """Static items of the group list, in the order the list shows them."""
+        return self.get_group_list_items()
+
+    def get_group_list_items(self):
+        return [
+            item
+            for group in self.ordered_groups
+            for item in group.list_items
+        ]
 
     def get_layout(self):
         return self.search.list_items + self.ordered_settings
 
     def get_control_items(self):
         items = self.categories + self.search.list_items + self.search.placed_items + self.settings
-        return items + [self.group_list]
+        return items + [self.group_list, self.group_click]
+
+
+class GroupDialogDefinition(GroupListDefinition):
+    """Definition of the dialog group mode, whose groups show their settings in a dialog or act as their setting."""
+
+    group_class = DialogGroup

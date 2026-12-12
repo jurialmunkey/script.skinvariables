@@ -3,7 +3,7 @@
 import xml.etree.ElementTree as ET
 import xbmcvfs
 from jurialmunkey.ftools import cached_property
-from resources.lib.scriptwindow.template import ScriptWindowTemplate
+from resources.lib.scriptwindow.template import ScriptWindowTemplate, TemplateControl
 
 
 class SkinSettingsTemplate(ScriptWindowTemplate):
@@ -99,6 +99,66 @@ class SettingsCategoryTemplate(SkinSettingsTemplate):
     filename = 'SettingsCategory.xml'
 
 
+class GroupListTemplate(SkinSettingsTemplate):
+    """Builds the settings window of the group list modes. Kodi fills the group list from the static items written for
+    each group, which read the off-screen lists written for the settings of each group.
+
+    Elements are written by the script rather than cloned from the skin because the skin only places the group list.
+    """
+
+    group_list_id = '21'
+    # The off-screen lists sit outside the window but stay visible, as hidden containers stop updating their items.
+    view_position = {'left': '-10000', 'top': '-10000', 'width': '1', 'height': '1'}
+    view_layouts = ('itemlayout', 'focusedlayout')
+
+    @staticmethod
+    def get_static_item_element(item):
+        element = ET.Element('item')
+        element.extend(TemplateControl.get_override_element(*tag) for tag in item.tags)
+        return element
+
+    def get_content_element(self, items):
+        element = ET.Element('content')
+        element.extend(self.get_static_item_element(item) for item in items)
+        return element
+
+    def get_view_element(self, view):
+        element = ET.Element('control', {'type': 'list', 'id': str(view.control_id)})
+        element.extend(TemplateControl.get_override_element(tag, text, {}) for tag, text in self.view_position.items())
+        element.extend(ET.Element(tag, {'width': '1', 'height': '1'}) for tag in self.view_layouts)
+        element.append(self.get_content_element(view.items))
+        return element
+
+    @cached_property
+    def view_elements(self):
+        """Off-screen lists of the groups, which go first so Kodi updates them before the group list reads them."""
+        return self.get_view_elements()
+
+    def get_view_elements(self):
+        return [self.get_view_element(view) for view in self.definition.group_views]
+
+    @staticmethod
+    def get_click_element(button):
+        element = ET.Element('control', {'type': 'button', 'id': str(button.control_id)})
+        ET.SubElement(element, 'visible').text = 'false'
+        return element
+
+    def fill_group_list(self):
+        # The script writes the content of the group list, replacing any content that the skin gave it.
+        element = self.controls[self.group_list_id].element
+        for content in element.findall('content'):
+            element.remove(content)
+        element.append(self.get_content_element(self.definition.group_list_items))
+
+    def get_document(self):
+        root = super().get_document()
+        self.fill_group_list()
+        controls = root.find('controls')
+        controls[0:0] = self.view_elements
+        controls.append(self.get_click_element(self.definition.group_click))
+        return root
+
+
 class RequiredTemplateMixin:
     """Template that the skin must supply for the mode. Kodi's settings window cannot stand in for it."""
 
@@ -108,7 +168,7 @@ class RequiredTemplateMixin:
         return super().get_root()
 
 
-class GroupDialogWindowTemplate(RequiredTemplateMixin, SkinSettingsTemplate):
+class GroupDialogWindowTemplate(RequiredTemplateMixin, GroupListTemplate):
     """Builds the settings window of the dialog group mode, which lists the categories but not their settings."""
 
     def get_list_elements(self):

@@ -156,8 +156,16 @@ class SettingsListItem(DefinitionItem):
         """Condition for the item to show while the settings list every group."""
         return self.get_available()
 
-    def get_available_conditions(self):
+    @cached_property
+    def visible_conditions(self):
+        """Conditions that the definition gives the item itself."""
+        return self.get_visible_conditions()
+
+    def get_visible_conditions(self):
         return [self.meta['visible']] if 'visible' in self.meta else []
+
+    def get_available_conditions(self):
+        return list(self.visible_conditions)
 
     def get_available(self):
         return ' + '.join(f'[{condition}]' for condition in self.get_available_conditions())
@@ -311,6 +319,40 @@ class SearchLabel:
         return self.separator.join(self.labels)
 
 
+class DirectState:
+    """State of a flag of a group list item acting as its setting, shown while the condition passes."""
+
+    def __init__(self, name, value, condition):
+        self.name = name
+        self.value = value
+        self.condition = condition
+
+
+class DirectFlag:
+    """Flag property of a group list item acting as its setting, such as whether the setting is enabled.
+
+    Static items cannot set properties from conditions, so the item is written once for each state of the flag. A
+    setting that does not give the condition has the default state only.
+    """
+
+    def __init__(self, name, condition, default):
+        self.name = name
+        self.condition = condition
+        self.default = default
+
+    @cached_property
+    def states(self):
+        return self.get_states()
+
+    def get_states(self):
+        if self.condition is None:
+            return [DirectState(self.name, get_flag(self.default), '')]
+        return [
+            DirectState(self.name, get_flag(True), self.condition),
+            DirectState(self.name, get_flag(False), f'![{self.condition}]'),
+        ]
+
+
 class ButtonSetting(SkinSetting):
     """Setting whose builtins the skin runs as onclicks."""
 
@@ -342,27 +384,24 @@ class ButtonSetting(SkinSetting):
     def enabled_condition(self):
         return str(self.meta.get('enabled', 'true'))
 
-    def run_onclick(self):
-        """Run the onclick builtins in place of the skin, such as for a group list item acting as the setting."""
-        self.onclick_actions.run()
+    @cached_property
+    def direct_flags(self):
+        """Flags of a group list item acting as the setting."""
+        return self.get_direct_flags()
 
-    def get_direct_properties(self, visibility):
-        """Properties of a group list item acting as the setting. Evaluated against the window to reflect its state."""
-        return {
-            'SettingType': self.template,
-            'SettingLabel2': get_label_text(visibility.get_window_condition(self.label2)),
-            'SettingEnabled': get_flag(visibility.is_visible(self.enabled_condition)),
-        }
+    def get_direct_flags(self):
+        return [DirectFlag('SettingEnabled', self.meta.get('enabled'), True)]
+
+    def run_direct(self, visibility):
+        """Run the onclick builtins in place of the skin while enabled, such as for a group list item acting as it."""
+        if not visibility.is_visible(self.enabled_condition):
+            return
+        self.onclick_actions.run()
 
 
 class RadioButtonSetting(ButtonSetting):
     template = 'radiobutton'
     optional_tags = SkinSetting.optional_tags + (('selected', 'selected'),)
 
-    @property
-    def selected_condition(self):
-        return str(self.meta.get('selected', 'false'))
-
-    def get_direct_properties(self, visibility):
-        selected = get_flag(visibility.is_visible(self.selected_condition))
-        return {**super().get_direct_properties(visibility), 'SettingSelected': selected}
+    def get_direct_flags(self):
+        return super().get_direct_flags() + [DirectFlag('SettingSelected', self.meta.get('selected'), False)]

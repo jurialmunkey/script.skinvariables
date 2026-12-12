@@ -2,12 +2,13 @@
 # License: GPL v.3 https://www.gnu.org/copyleft/gpl.html
 from jurialmunkey.ftools import cached_property
 from resources.lib.scriptwindow.controller import ScriptWindowController, ScriptWindowFile
-from resources.lib.skinsettings.definition import GroupListDefinition, SkinSettingsDefinition
+from resources.lib.skinsettings.definition import GroupDialogDefinition, GroupListDefinition, SkinSettingsDefinition
 from resources.lib.skinsettings.dialog import SkinSettingsDialog
 from resources.lib.skinsettings.state import SkinSettingsViewState
 from resources.lib.skinsettings.template import (
     GroupDialogTemplate,
     GroupDialogWindowTemplate,
+    GroupListTemplate,
     get_skinsettings_template,
 )
 from resources.lib.skinsettings.window import (
@@ -29,7 +30,14 @@ class SkinSettingsWindowFile(ScriptWindowFile):
         return get_skinsettings_template(self.folder, self.definition)
 
 
-class GroupDialogWindowFile(SkinSettingsWindowFile):
+class GroupListWindowFile(SkinSettingsWindowFile):
+    """Settings window of the group list modes, whose group list is written with the window."""
+
+    def get_template(self):
+        return GroupListTemplate(self.folder, self.definition)
+
+
+class GroupDialogWindowFile(GroupListWindowFile):
     """Settings window of the dialog group mode, which the skin must supply a template for."""
 
     def get_template(self):
@@ -92,6 +100,7 @@ class SkinSettingsGroupListController(SkinSettingsController):
     """Settings window whose groups are listed in a group list placed by the skin."""
 
     window_class = SkinSettingsGroupListWindow
+    window_file_class = GroupListWindowFile
     definition_class = GroupListDefinition
 
 
@@ -100,6 +109,7 @@ class SkinSettingsGroupDialogController(SkinSettingsGroupListController):
 
     window_class = SkinSettingsGroupDialogWindow
     window_file_class = GroupDialogWindowFile
+    definition_class = GroupDialogDefinition
 
     @cached_property
     def dialog_controller(self):
