@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 # License: GPL v.3 https://www.gnu.org/copyleft/gpl.html
+import xml.etree.ElementTree as ET
 import xbmcvfs
 from jurialmunkey.ftools import cached_property
 from resources.lib.scriptwindow.template import ScriptWindowTemplate
@@ -65,6 +66,22 @@ class SkinSettingsTemplate(ScriptWindowTemplate):
     def get_list_elements(self):
         return {self.category_list_id: self.category_elements, self.settings_list_id: self.settings_elements}
 
+    @staticmethod
+    def get_search_label_element(search_label):
+        # Written by the script rather than cloned from the skin because the label is never shown.
+        element = ET.Element('control', {'type': 'label', 'id': str(search_label.control_id)})
+        ET.SubElement(element, 'visible').text = 'false'
+        ET.SubElement(element, 'label').text = search_label.label
+        return element
+
+    @cached_property
+    def search_label_elements(self):
+        """Hidden labels that the search conditions of the settings read, in the window that evaluates them."""
+        return self.get_search_label_elements()
+
+    def get_search_label_elements(self):
+        return [self.get_search_label_element(search_label) for search_label in self.definition.search_labels]
+
     def get_document(self):
         # Elements are cloned from the default templates before those are removed.
         list_elements = self.list_elements
@@ -72,6 +89,7 @@ class SkinSettingsTemplate(ScriptWindowTemplate):
         self.configure_placed_items()
         for control_id, elements in list_elements.items():
             self.controls[control_id].element.extend(elements)
+        self.root.find('controls').extend(self.search_label_elements)
         return self.root
 
 

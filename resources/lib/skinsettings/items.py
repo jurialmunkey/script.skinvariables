@@ -15,6 +15,8 @@ SEARCH_PROPERTY_PREFIX = f'{PROPERTY_PREFIX}.Search'
 CATEGORY_ID_START = -200
 GROUP_ID_START = -100000
 SETTING_ID_START = -200000
+# Control infolabels such as Control.GetLabel(id) do not find controls with negative ids, so the ids are positive.
+SEARCH_LABEL_ID_START = 400000
 
 
 def get_label_text(label):
@@ -131,7 +133,7 @@ class SkinSettingsCategory(DefinitionItem):
 
 
 class SettingsListItem(DefinitionItem):
-    """Item shown in the settings grouplist while its category is selected or while it matches the search."""
+    """Item shown in the settings grouplist while its visible condition passes. Subclasses add their own conditions."""
 
     def __init__(self, key, meta, rank, parent, search):
         super().__init__(key, meta, rank, parent)
@@ -150,30 +152,12 @@ class SettingsListItem(DefinitionItem):
         return [str(tag) for tag in self.meta.get('tags', [])]
 
     @cached_property
-    def search_property(self):
-        return f'{SEARCH_PROPERTY_PREFIX}.{self.control_id}'
-
-    @cached_property
-    def match_condition(self):
-        return self.get_match_condition()
-
-    def get_match_condition(self):
-        return f'!String.IsEmpty(Window.Property({self.search_property}))'
-
-    @cached_property
-    def shown_condition(self):
-        return self.get_shown_condition()
-
-    def get_shown_condition(self):
-        return self.search.get_shown_condition(self)
-
-    @cached_property
     def available(self):
         """Condition for the item to show while the settings list every group."""
         return self.get_available()
 
     def get_available_conditions(self):
-        return [self.shown_condition] + ([self.meta['visible']] if 'visible' in self.meta else [])
+        return [self.meta['visible']] if 'visible' in self.meta else []
 
     def get_available(self):
         return ' + '.join(f'[{condition}]' for condition in self.get_available_conditions())
@@ -204,7 +188,8 @@ class SettingsLabel(SettingsListItem):
         return self.get_settings_condition()
 
     def get_settings_condition(self):
-        # Labels are available while any of their settings are, whichever group the settings show.
+        # Labels are available while any of their settings are, whichever group the settings show. A setting is only
+        # available while its category and search conditions pass, so labels need no search condition of their own.
         return ' | '.join(f'[{setting.available}]' for setting in self.settings) or 'false'
 
     def get_available_conditions(self):
@@ -255,13 +240,28 @@ class SkinSetting(SettingsListItem):
         # Settings carry the tags of their group so tagging a group tags each of its settings.
         return list(dict.fromkeys(self.group.tags + super().get_tags()))
 
-    @property
-    def tag_texts(self):
-        return [get_label_text(tag) for tag in self.tags]
+    @cached_property
+    def search_label(self):
+        return SearchLabel(self)
 
-    @property
-    def search_text(self):
-        return ' '.join((self.label_text, self.group.label_text, self.description_text, *self.tag_texts)).lower()
+    @cached_property
+    def match_condition(self):
+        """Condition for the setting to match the active search."""
+        return self.get_match_condition()
+
+    def get_match_condition(self):
+        return self.search.get_match_condition(self)
+
+    @cached_property
+    def shown_condition(self):
+        """Condition of the search mode for the setting to show, by its category or by matching the search."""
+        return self.get_shown_condition()
+
+    def get_shown_condition(self):
+        return self.search.get_shown_condition(self)
+
+    def get_available_conditions(self):
+        return [self.shown_condition] + super().get_available_conditions()
 
     def get_visible(self):
         return self.group.get_setting_visible(self)
@@ -283,6 +283,40 @@ class SkinSetting(SettingsListItem):
 
     def get_overrides(self):
         return super().get_overrides() + self.optional_overrides
+
+
+class SearchLabel:
+    """Hidden label written for a setting that holds the text the search matches against.
+
+    Kodi resolves the labels and compares them with the search terms, so the text follows dynamic labels.
+    """
+
+    control_id_start = SEARCH_LABEL_ID_START
+    # Separates the labels so a search term cannot match across the end of one label and the start of the next.
+    separator = ' | '
+
+    def __init__(self, setting):
+        self.setting = setting
+
+    @property
+    def control_id(self):
+        return self.control_id_start + self.setting.rank
+
+    @cached_property
+    def labels(self):
+        """Labels that the search matches: the setting's label, its group's label, its description and its tags."""
+        return self.get_labels()
+
+    def get_labels(self):
+        labels = (self.setting.label, self.setting.group.label, self.setting.description, *self.setting.tags)
+        return [get_label_info(label) for label in labels if label]
+
+    @cached_property
+    def label(self):
+        return self.get_label()
+
+    def get_label(self):
+        return self.separator.join(self.labels)
 
 
 class ButtonSetting(SkinSetting):

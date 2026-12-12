@@ -85,6 +85,14 @@ class SkinSettingsDefinition:
         ])
 
     @cached_property
+    def search_labels(self):
+        """Hidden labels holding the text that the search matches for each setting."""
+        return self.get_search_labels()
+
+    def get_search_labels(self):
+        return self.search.get_search_labels(self.settings)
+
+    @cached_property
     def layout(self):
         """Search controls, then group labels followed by their settings, ordered by category, group and setting."""
         return self.get_layout()

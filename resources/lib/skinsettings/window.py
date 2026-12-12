@@ -156,7 +156,7 @@ class SkinSettingsWindow(SettingsWindowMixin, ScriptWindow):
 
     @property
     def settings_search(self):
-        return SettingsSearch(self.search_query, self.search_tag, self.definition.groups, self.definition.settings)
+        return SettingsSearch(self.search_query, self.search_tag)
 
     def restore_view(self, category, query, tag, properties):
         # Sets the category directly because changing it would clear the search that the view restores.
