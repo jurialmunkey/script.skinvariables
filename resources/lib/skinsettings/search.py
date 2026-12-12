@@ -184,8 +184,10 @@ class SearchEditControl:
     template = 'edit'
 
     def onclick(self, window):
-        # Edit controls send a click each time their text changes.
+        # Edit controls send a click each time their text changes. The window saved the view before the click changed
+        # the search, so the view is saved again with the new search.
         window.set_search(window.get_text(self.control_id))
+        window.save_view(self.control_id)
 
 
 class SearchCategory(SearchEditControl, SearchMode, SkinSettingsCategory):
