@@ -37,6 +37,13 @@ class ListedGroup(SkinSettingsGroup):
         }
 
     @cached_property
+    def shown_condition(self):
+        return self.get_shown_condition()
+
+    def get_shown_condition(self):
+        return self.search.get_group_shown_condition(self)
+
+    @cached_property
     def selected_condition(self):
         return self.get_selected_condition()
 
@@ -147,20 +154,32 @@ class StaticItem:
 
 
 class GroupViewItem(StaticItem):
-    """Item of a group view for a setting, shown while the setting is in view whichever group is selected."""
+    """Item of a group view for a setting, shown while the setting is available in its group.
+
+    Omits the category condition so off-screen group views stay filled when browsing categories and Kodi does not
+    blank the group list's secondary labels until its next static-item property refresh.
+    """
 
     def __init__(self, setting):
         self.setting = setting
 
+    def get_visible_conditions(self):
+        return self.setting.search.get_group_setting_conditions(self.setting) + self.setting.visible_conditions
+
+    @cached_property
+    def visible(self):
+        return self.get_visible()
+
+    def get_visible(self):
+        return ' + '.join(f'[{condition}]' for condition in self.get_visible_conditions())
+
     def get_tags(self):
-        return [
-            ('label', get_label_info(self.setting.label), {}),
-            ('visible', self.setting.available, {}),
-        ]
+        visible = [('visible', self.visible, {})] if self.visible else []
+        return [('label', get_label_info(self.setting.label), {}), *visible]
 
 
 class GroupListItem(StaticItem):
-    """Item of the group list for a group, shown while any of its settings are in view.
+    """Item of the group list for a group, shown while the group is shown and any of its settings are in view.
 
     Kodi runs the clicks of static items itself rather than passing them to the script, so the item clicks the hidden
     button of the group list, which does reach the script.
@@ -170,7 +189,7 @@ class GroupListItem(StaticItem):
         self.group = group
 
     def get_visible_conditions(self):
-        return self.group.visible_conditions + [self.group.view.in_view_condition]
+        return [self.group.shown_condition, *self.group.visible_conditions, self.group.view.in_view_condition]
 
     @cached_property
     def visible(self):

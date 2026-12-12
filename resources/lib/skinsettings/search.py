@@ -104,6 +104,14 @@ class SearchBase:
     def get_shown_condition(self, item):
         return item.category.condition
 
+    def get_group_shown_condition(self, group):
+        """Condition of the search mode for a listed group to show in the group list."""
+        return group.category.condition
+
+    def get_group_setting_conditions(self, setting):
+        """Search conditions for a setting to count towards its listed group while unselected."""
+        return []
+
     def get_search_labels(self, settings):
         """Hidden labels holding the text that the search matches for each of the settings."""
         return []
@@ -176,6 +184,12 @@ class SearchMode(SearchBase):
     def get_shown_condition(self, item):
         raise NotImplementedError
 
+    def get_group_shown_condition(self, group):
+        raise NotImplementedError
+
+    def get_group_setting_conditions(self, setting):
+        return [f'[{self.inactive_condition}] | [{setting.match_condition}]']
+
 
 class SearchEditControl:
     """Edit control that searches the settings each time its text changes."""
@@ -201,6 +215,12 @@ class SearchCategory(SearchEditControl, SearchMode, SkinSettingsCategory):
 
     def get_shown_condition(self, item):
         return f'[{item.category.condition}] | [{self.condition} + {item.match_condition}]'
+
+    def get_group_shown_condition(self, group):
+        return f'[{group.category.condition}] | [{self.condition}]'
+
+    def get_group_setting_conditions(self, setting):
+        return [f'![{self.condition}] | [{setting.match_condition}]']
 
     def onchoosetag(self, window):
         # Matching settings only show in the search category so choosing a tag selects it.
@@ -229,6 +249,9 @@ class LocalSearch(SearchMode):
     def get_shown_condition(self, item):
         return f'[{item.category.condition}] + [[{self.inactive_condition}] | [{item.match_condition}]]'
 
+    def get_group_shown_condition(self, group):
+        return group.category.condition
+
     def onchangecategory(self, window):
         window.set_text(self.edit.control_id, '')
         window.clear_search()
@@ -252,6 +275,9 @@ class GlobalSearch(LocalSearch):
 
     def get_shown_condition(self, item):
         return f'[[{item.category.condition}] + [{self.inactive_condition}]] | [{item.match_condition}]'
+
+    def get_group_shown_condition(self, group):
+        return f'[{group.category.condition}] | [{self.active_condition}]'
 
     def onreturncategory(self, window):
         # Results replace the settings of the selected category so returning to it shows its settings again.
@@ -470,6 +496,10 @@ class MixedSearch(GlobalSearch):
         search_condition = f'[{self.inactive_condition}] | [{item.match_condition}]'
         category_condition = f'[{item.category.condition}] + [{self.inactive_condition}]'
         return f'[[{results_condition}] + [{search_condition}]] | [{category_condition}]'
+
+    def get_group_shown_condition(self, group):
+        category_shown = f'[{self.local_condition}] | [{self.inactive_condition}]'
+        return f'[{self.search_category.condition}] | [{group.category.condition} + [{category_shown}]]'
 
     def is_search_category(self, window):
         return window.category == self.search_category.key
