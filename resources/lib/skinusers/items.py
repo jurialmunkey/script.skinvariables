@@ -9,6 +9,7 @@ from resources.lib.skinusers.model import DefaultSkinUser
 
 
 BASEPLUGIN = 'plugin://script.skinvariables/'
+HIDDEN_CONTEXTMENU_PROPERTIES = {'hide_add_remove_favourite': 'true', 'hide_tmdbhelper_contextmenu': 'true'}
 
 
 class SkinUserMenu:
@@ -84,6 +85,7 @@ class SkinUserItem:
             item.setProperty('code', self.user.code)
         if self.user.icon:
             item.setArt({'thumb': self.user.icon, 'icon': self.user.icon})
+        item.setProperties(HIDDEN_CONTEXTMENU_PROPERTIES)
         item.addContextMenuItems(self.contextmenu)
         return (self.path, item, False)
 
@@ -129,6 +131,7 @@ class SkinUserDirectory:
             return []
         path = self.menu.get_path('add_skin_user')
         item = ListItem(label=f'{get_localized(32096)}...', path=path)
+        item.setProperties(HIDDEN_CONTEXTMENU_PROPERTIES)
         item.addContextMenuItems([self.menu.toggle_item])
         return [(path, item, False)]
 
