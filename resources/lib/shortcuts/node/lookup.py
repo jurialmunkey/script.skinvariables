@@ -1,7 +1,12 @@
 # -*- coding: utf-8 -*-
 # License: GPL v.3 https://www.gnu.org/copyleft/gpl.html
+import re
 from itertools import islice
 from jurialmunkey.ftools import cached_property
+from jurialmunkey.parser import parse_paramstring
+
+
+LOOKUP_REGEX = r'\$LOOKUP\[(.*?)\]'
 
 
 class MenuLookup:
@@ -53,3 +58,15 @@ class MenuLookup:
 
 def get_menunode_lookup(lookup, skin, menu, item=None, node=None, mode=None, guid=None, index=0, **kwargs):
     return MenuLookup(lookup, skin, menu, item, node, mode, guid, index, **kwargs).result
+
+
+def parse_lookup(string, skin):
+    """ $LOOKUP[lookup_key?menu=sidemenu&filter_guid=xyz&index=0] """
+    match = re.search(LOOKUP_REGEX, string)
+    if not match:
+        return string
+    lookup, paramstring = match.group(1).split('?', 1)
+    params = parse_paramstring(paramstring)
+    output = get_menunode_lookup(lookup, skin=skin, **params)
+    string = string.replace(match.group(0), output)
+    return parse_lookup(string, skin)

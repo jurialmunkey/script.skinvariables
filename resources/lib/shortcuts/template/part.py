@@ -1,13 +1,12 @@
 # -*- coding: utf-8 -*-
 # License: GPL v.3 https://www.gnu.org/copyleft/gpl.html
 from jurialmunkey.ftools import cached_property
-import re
 from copy import deepcopy
 from json import loads
-from jurialmunkey.parser import parse_math, parse_paramstring
+from jurialmunkey.parser import parse_math
 from jurialmunkey.futils import load_filecontent
 from resources.lib.operations import check_condition
-from resources.lib.shortcuts.node.lookup import get_menunode_lookup
+from resources.lib.shortcuts.node.lookup import parse_lookup
 from resources.lib.shortcuts.xmltojson import xml_to_json
 from resources.lib.shortcuts.template.iteration import ListIteration, MenuIteration
 from resources.lib.shortcuts.template.common import FormatDict, SKIN_BASEDIR, SHORTCUTS_FOLDER
@@ -32,22 +31,10 @@ class TemplatePart():
         conditions = conditions if isinstance(conditions, list) else [conditions]
         return all([check_condition(self.get_formatted(condition)) for condition in conditions])
 
-    def parse_lookup(self, string):
-        """ $LOOKUP[lookup_key?menu=sidemenu&filter_guid=xyz] """
-        LOOKUP_REGEX = r'\$LOOKUP\[(.*?)\]'
-        match = re.search(LOOKUP_REGEX, string)
-        if not match:
-            return string
-        lookup, paramstring = match.group(1).split('?', 1)
-        params = parse_paramstring(paramstring)
-        output = get_menunode_lookup(lookup, skin=self.skinid, **params)
-        string = string.replace(match.group(0), output)
-        return self.parse_lookup(string)
-
     def get_formatted(self, string, params=None):
         string = string.format_map(params or self.params)
         string = parse_math(string)
-        string = self.parse_lookup(string)
+        string = parse_lookup(string, self.skinid)
         return string
 
     def get_conditional_value(self, items):

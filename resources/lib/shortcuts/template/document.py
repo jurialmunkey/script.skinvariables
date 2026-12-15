@@ -3,6 +3,7 @@
 from jurialmunkey.ftools import cached_property
 from resources.lib.kodiutils import get_localized
 from resources.lib.shortcuts.template.common import escape_ampersands, pretty_xmlcontent
+from resources.lib.shortcuts.template.consts import TemplateConsts
 from resources.lib.shortcuts.template.part import TemplatePart
 
 
@@ -12,14 +13,21 @@ class TemplateDocument:
         self.meta = template.meta
 
     @cached_property
+    def consts(self):
+        return self.get_consts()
+
+    def get_consts(self):
+        return TemplateConsts(self.meta.get('consts', {}), self.meta['getnfo'])
+
+    @cached_property
     def globals(self):
         return self.get_globals()
 
     def get_globals(self):
-        params = {**self.meta['getnfo']}
+        params = {**self.meta['getnfo'], **self.consts.values}
         params.update(
             {
-                key: TemplatePart(self.template, value, **self.meta['getnfo']).get_template()[0]
+                key: TemplatePart(self.template, value, **params).get_template()[0]
                 for key, value in self.meta.get('global', {}).items()
             }
         )
@@ -33,6 +41,7 @@ class TemplateDocument:
         params = self.globals
         self.template.p_dialog.update(message=f'{get_localized(32047)}...')
         content = [self.meta['header']] if 'header' in self.meta else []
+        content += [self.consts.text]
         content += [
             text
             for definition in self.meta['genxml']

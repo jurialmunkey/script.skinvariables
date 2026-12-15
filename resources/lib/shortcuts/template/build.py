@@ -4,6 +4,7 @@ import xbmc
 from jurialmunkey.ftools import cached_property
 from jurialmunkey.futils import load_filecontent, make_hash
 from resources.lib.operations import RuleOperations
+from resources.lib.shortcuts.template.lookups import TemplateLookups
 
 
 class TemplateBuild:
@@ -62,5 +63,6 @@ class TemplateBuild:
         meta['genxml'] += self.extra_parts
         meta['getnfo'] = {key: xbmc.getInfoLabel(value) for key, value in meta.get('getnfo', {}).items()}
         meta['getnfo'].update(self.params)
+        meta['getnfo'].update(TemplateLookups(meta.get('lookup', {}), self.template.skinid, meta['getnfo']).values)
         if 'addnfo' in meta:
             meta['getnfo'].update(RuleOperations(meta['addnfo'], **meta['getnfo']).params)

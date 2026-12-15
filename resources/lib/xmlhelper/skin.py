@@ -32,16 +32,36 @@ class SkinFolders:
         return [child for child in self.root if child.attrib.get('point') == 'xbmc.gui.skin']
 
     @cached_property
-    def folders(self):
-        return self.get_folders()
+    def resolutions(self):
+        return self.get_resolutions()
 
-    def get_folders(self):
+    def get_resolutions(self):
         return [
-            resolution.attrib['folder']
+            resolution
             for extension in self.extensions
             for resolution in extension
             if resolution.tag == 'res' and resolution.attrib.get('folder')
         ]
+
+    @cached_property
+    def folders(self):
+        return self.get_folders()
+
+    def get_folders(self):
+        return [resolution.attrib['folder'] for resolution in self.resolutions]
+
+    @cached_property
+    def default_folder(self):
+        return self.get_default_folder()
+
+    def get_default_folder(self):
+        """ Folder of the default resolution, falling back to the first folder as Kodi does """
+        defaults = (
+            resolution.attrib['folder']
+            for resolution in self.resolutions
+            if resolution.attrib.get('default') == 'true'
+        )
+        return next(defaults, self.folders[0])
 
 
 def get_skinfolders():
