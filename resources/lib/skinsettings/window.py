@@ -6,12 +6,13 @@ from jurialmunkey.ftools import cached_property
 from resources.lib.scriptwindow.window import CLOSE_ACTIONS, ScriptWindow, ScriptWindowMixin
 from resources.lib.skinsettings.grouplist import (
     GROUP_CLICK_ID,
+    GROUP_CLICKED_PROPERTY,
     GROUP_KEY_INFOLABEL,
     GROUP_LIST_ID,
     SETTINGS_LIST_ID,
 )
 from resources.lib.skinsettings.items import CATEGORY_LABEL_PROPERTY, CATEGORY_PROPERTY
-from resources.lib.skinsettings.search import SettingsSearch, SettingsTags, SettingsVisibility
+from resources.lib.skinsettings.search import SettingsSearch, SettingsTags
 from resources.lib.skinsettings.state import (
     ControlFocus,
     GroupSavedViewState,
@@ -181,17 +182,21 @@ class SkinSettingsWindow(SettingsWindowMixin, ScriptWindow):
         """Window properties of the view that a saved view restores."""
         return self.definition.search.get_state_properties(self)
 
-    def get_saved_view_kwargs(self):
+    def get_saved_focus_id(self, control_id):
+        """Control that the saved view focuses after a click on the control."""
+        return control_id
+
+    def get_saved_view_kwargs(self, control_id):
         return {}
 
-    def get_saved_view(self, focus_id):
+    def get_saved_view(self, control_id):
         return self.saved_view_class(
             self.category,
             self.search_query,
             self.search_tag,
             self.get_state_properties(),
-            focus_id,
-            **self.get_saved_view_kwargs(),
+            self.get_saved_focus_id(control_id),
+            **self.get_saved_view_kwargs(control_id),
         )
 
     def save_view(self, control_id):
@@ -234,6 +239,10 @@ class SkinSettingsGroupListWindow(SkinSettingsWindow):
     def selected_group(self):
         return self.definition.groups_by_key[self.group]
 
+    @property
+    def clicked_group(self):
+        return self.definition.groups_by_key[self.getProperty(GROUP_CLICKED_PROPERTY)]
+
     def show_group(self):
         """Show the description of the selected group."""
         if not self.group:
@@ -248,16 +257,18 @@ class SkinSettingsGroupListWindow(SkinSettingsWindow):
         self.show_group()
         self.open_group()
 
-    def get_saved_view_kwargs(self):
-        return {'group': self.group}
+    def get_saved_focus_id(self, control_id):
+        # Group list items click a hidden button, which cannot take focus, so the view focuses the group list instead.
+        return GROUP_LIST_ID if control_id == GROUP_CLICK_ID else control_id
+
+    def get_saved_view_kwargs(self, control_id):
+        # A direct group's onclicks can open a dialog before the click reaches the script, and Kodi would read the
+        # selected group from that dialog, so the group comes from the property that the clicked item set.
+        return {'group': self.clicked_group.key if control_id == GROUP_CLICK_ID else self.group}
 
     def restore_controls(self):
         # Restoring the controls is part of applying the saved view, which is the view state of the window.
         self.group_list.select(self, self.view_state.group)
-
-    def save_view(self, control_id):
-        # Group list items click a hidden button, which cannot take focus, so the view focuses the group list instead.
-        super().save_view(GROUP_LIST_ID if control_id == GROUP_CLICK_ID else control_id)
 
     def onAction(self, action):
         super().onAction(action)
@@ -275,7 +286,7 @@ class SkinSettingsGroupDialogWindow(SkinSettingsGroupListWindow):
     conditions of its settings and its header read. A skin reload closes the dialog and initialises the window again,
     which restores its view and then opens a new dialog on the same group.
 
-    Groups that act as their setting run it when clicked in place of opening their settings.
+    Kodi runs the setting of a group that acts as its setting, so clicking it only saves the view.
     """
 
     def __init__(self, *args, dialog_controllers=None, **kwargs):
@@ -302,15 +313,16 @@ class SkinSettingsGroupDialogWindow(SkinSettingsGroupListWindow):
         )
         self.settings_dialog.show()
 
-    def run_direct(self, group):
-        group.direct_setting.run_direct(SettingsVisibility(group.settings, self.window_id))
+    def click_group(self):
+        # Kodi runs the onclicks of a direct group by now, which can open a dialog or reload the skin, so the click
+        # leaves the controls of the window alone.
+        if self.clicked_group.is_direct:
+            return
+        super().click_group()
 
     def open_group(self):
-        group = self.selected_group
-        if group.is_direct:
-            self.run_direct(group)
-            return
-        self.show_dialog(self.dialog_controllers[group.key], self.get_dialog_properties(), SkinSettingsViewState())
+        controller = self.dialog_controllers[self.selected_group.key]
+        self.show_dialog(controller, self.get_dialog_properties(), SkinSettingsViewState())
 
     def reopen_dialog(self):
         """Open a new dialog on the settings and focus of the dialog that the skin reload closed."""

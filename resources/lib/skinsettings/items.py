@@ -388,10 +388,6 @@ class ButtonSetting(SkinSetting):
     def label2(self):
         return str(self.meta.get('label2', ''))
 
-    @property
-    def enabled_condition(self):
-        return str(self.meta.get('enabled', 'true'))
-
     @cached_property
     def direct_flags(self):
         """Flags of a group list item acting as the setting."""
@@ -399,12 +395,6 @@ class ButtonSetting(SkinSetting):
 
     def get_direct_flags(self):
         return [DirectFlag('SettingEnabled', self.meta.get('enabled'), True)]
-
-    def run_direct(self, visibility):
-        """Run the onclick builtins in place of the skin while enabled, such as for a group list item acting as it."""
-        if not visibility.is_visible(self.enabled_condition):
-            return
-        self.onclick_actions.run()
 
 
 class RadioButtonSetting(ButtonSetting):

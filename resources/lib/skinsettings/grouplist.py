@@ -17,6 +17,7 @@ GROUP_PROPERTY_PREFIX = f'{PROPERTY_PREFIX}.Group'
 GROUP_LABEL_PROPERTY = f'{GROUP_PROPERTY_PREFIX}.Label'
 GROUP_DESCRIPTION_PROPERTY = f'{GROUP_PROPERTY_PREFIX}.Description'
 GROUP_ICON_PROPERTY = f'{GROUP_PROPERTY_PREFIX}.Icon'
+GROUP_CLICKED_PROPERTY = f'{GROUP_PROPERTY_PREFIX}.Clicked'
 GROUP_KEY_INFOLABEL = f'Container({GROUP_LIST_ID}).ListItem.Property(Key)'
 
 
@@ -72,9 +73,9 @@ class ListedGroup(SkinSettingsGroup):
 class DialogGroup(ListedGroup):
     """Group of the dialog group mode. Its settings show in a dialog written for the group, which holds no others.
 
-    A group that allows it acts as its setting when its definition has only that setting. Clicking the group runs the
-    setting in place of opening its settings, and its group list item carries the setting's type, secondary label and
-    state.
+    A group that allows it acts as its setting when its definition has only that setting. Its group list item carries
+    the onclicks of the setting, which Kodi runs in place of the script opening the settings of the group, along with
+    the setting's type, secondary label and state.
     """
 
     def get_setting_visible(self, setting):
@@ -159,7 +160,8 @@ class GroupListItem(StaticItem):
     """Item of the group list for a group, shown while the group is shown and any of its settings are in view.
 
     Kodi runs the clicks of static items itself rather than passing them to the script, so the item clicks the hidden
-    button of the group list, which does reach the script.
+    button of the group list, which does reach the script. Kodi does not wait for the script to handle the click, so
+    the item first sets its group as a window property, which the script can read whatever Kodi shows by then.
     """
 
     def __init__(self, group):
@@ -176,13 +178,19 @@ class GroupListItem(StaticItem):
             'Description': get_label_info(self.group.description),
         }
 
+    def get_onclick_tags(self):
+        return [
+            ('onclick', f'SetProperty({GROUP_CLICKED_PROPERTY},{self.group.key})', {}),
+            ('onclick', f'SendClick({GROUP_CLICK_ID})', {}),
+        ]
+
     def get_tags(self):
         return [
             ('label', get_label_info(self.group.label), {}),
             ('label2', self.group.view.label2, {}),
             ('icon', self.group.icon, {}),
             *[('property', value, {'name': name}) for name, value in self.get_properties().items()],
-            ('onclick', f'SendClick({GROUP_CLICK_ID})', {}),
+            *self.get_onclick_tags(),
             *self.visible_tags,
         ]
 
@@ -191,6 +199,7 @@ class DirectGroupListItem(GroupListItem):
     """Item of a direct group for one state of each flag of its setting, shown while those states hold.
 
     The items of a group sit next to each other so the group list keeps its selection when the setting changes state.
+    Kodi runs the onclicks of the setting from the item, which leaves them out for the states that disable the setting.
     """
 
     def __init__(self, group, states):
@@ -209,12 +218,24 @@ class DirectGroupListItem(GroupListItem):
             **super().get_properties(),
             'SettingType': self.setting.template,
             'SettingLabel2': get_label_info(self.setting.label2),
-            **{state.name: state.value for state in self.states},
+            **self.state_properties,
         }
+
+    @property
+    def state_properties(self):
+        return {state.name: state.value for state in self.states}
+
+    @property
+    def is_enabled(self):
+        return bool(self.state_properties['SettingEnabled'])
+
+    def get_onclick_tags(self):
+        onclick_tags = super().get_onclick_tags()
+        return onclick_tags + self.setting.onclick_overrides if self.is_enabled else onclick_tags
 
 
 class GroupClickButton:
-    """Hidden button that the group list items click so the script can open the selected group."""
+    """Hidden button that the group list items click so the script can save the view and open the clicked group."""
 
     control_id = GROUP_CLICK_ID
 
