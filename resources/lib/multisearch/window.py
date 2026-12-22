@@ -5,6 +5,7 @@ import xbmc
 import xbmcgui
 from jurialmunkey.ftools import cached_property
 from resources.lib.kodiutils import get_localized
+from resources.lib.methods.builtins import run_executebuiltin_list
 from resources.lib.multisearch.constants import PROPERTY_PREFIX
 from resources.lib.multisearch.focus import NO_OPENED_RESULT, OpenedResult
 from resources.lib.multisearch.keyboard import KEYBOARD_KEYS
@@ -224,6 +225,7 @@ class MultiSearchWindow(ScriptWindow):
         widget_container=None,
         sources_picker=None,
         source_list=None,
+        click_actions=None,
         opening_query=None,
         stored_query=None,
         **kwargs,
@@ -234,6 +236,7 @@ class MultiSearchWindow(ScriptWindow):
         self.widget_container = widget_container
         self.sources_picker = sources_picker
         self.source_list = source_list
+        self.click_actions = click_actions
         self.opening_query = opening_query
         self.stored_query = stored_query
         # Latest search text. Kodi applies setText later on the GUI thread so getText can still return the old text.
@@ -533,8 +536,14 @@ class MultiSearchWindow(ScriptWindow):
         xbmc.executebuiltin(builtin)
 
     def open_result(self, control_id):
+        """Run the click actions of the skin for the selected result, or open the result when it has none."""
         opened_result = self.get_opened_result(control_id)
-        self.run_result_builtin(self.get_selected_result(control_id).builtin, opened_result)
+        result = self.get_selected_result(control_id)
+        actions = self.click_actions.get_actions(result)
+        if actions:
+            run_executebuiltin_list(actions)
+            return
+        self.run_result_builtin(result.builtin, opened_result)
 
     def show_result_info(self, result):
         xbmcgui.Dialog().info(result.listitem)

@@ -2,6 +2,7 @@
 # License: GPL v.3 https://www.gnu.org/copyleft/gpl.html
 from jurialmunkey.ftools import cached_property
 from resources.lib.multisearch.buttons import MediaTypeButtons, NoSourceListButtons, SourceButtons, SourceOnlyButtons
+from resources.lib.multisearch.click import ResultClickActions
 from resources.lib.multisearch.containers import MediaTypeStyles, ResultsContainers
 from resources.lib.multisearch.discover import DiscoverSearchSources
 from resources.lib.multisearch.history import StoredQuery
@@ -60,6 +61,9 @@ class MultiSearchController(ScriptWindowController):
     The skin passes the no_all_list param alongside the mediatype_lists param for a window without the list of all
     results. The list of all results stays empty and no content type list is hidden, each one updating as each source
     finishes.
+
+    The skin can add a skinvariables-multisearch-click.json rules file to its shortcuts folder with actions to run when
+    a result is clicked. The result opens when none of its rules match.
 
     The skin passes the progress_dialog param to show a background progress dialog while source lookups run or wait.
     """
@@ -199,6 +203,10 @@ class MultiSearchController(ScriptWindowController):
             return TMDbHelperWidgetContainer(self.lists)
         return WidgetContainer(self.lists)
 
+    @cached_property
+    def click_actions(self):
+        return ResultClickActions()
+
     def get_window_file(self, folder):
         return MultiSearchWindowFile(folder, self.containers)
 
@@ -210,6 +218,7 @@ class MultiSearchController(ScriptWindowController):
             'widget_container': self.widget_container,
             'sources_picker': self.sources_picker,
             'source_list': self.source_list,
+            'click_actions': self.click_actions,
             'opening_query': self.opening_query,
             'stored_query': self.stored_query,
         }
