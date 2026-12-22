@@ -42,7 +42,7 @@ class JSONRPCProperties:
 
 class ListGetJSONRPC(ScriptContainerDirectory):
     @clear_windowprops_decorator
-    def get_directory(self, info, method, window_prop=None, window_id=None, **kwargs):
+    def get_directory(self, info, method, window_prop=None, window_id=None, run_script=None, **kwargs):
         result = JSONRPCProperties(method, kwargs, WindowProperties(window_prop, window_id))
         if not result.result:
             return
