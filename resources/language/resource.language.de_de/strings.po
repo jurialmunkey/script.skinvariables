@@ -95,7 +95,7 @@ msgstr "{} Ansichten zurücksetzen"
 #: /resources/lib/viewtypes.py
 msgctxt "#32015"
 msgid "Do you wish to reset all {} views to default"
-msgstr "Alle {} Ansichten auf Standard zurücksetzen"
+msgstr "Alle {} Ansichten auf Standard zurücksetzen?"
 
 #: /resources/lib/skinshortcuts.menu.py
 msgctxt "#32016"
@@ -128,7 +128,7 @@ msgstr "Menü importieren"
 #: /resources/lib/skinshortcuts.menu.py
 msgctxt "#32020"
 msgid "Added to menu"
-msgstr "Menü hinzugefügt"
+msgstr "Zum Menü hinzugefügt"
 
 #: /resources/lib/skinshortcuts.menu.py
 msgctxt "#32021"
@@ -535,3 +535,33 @@ msgstr "Standardbenutzer aktivieren"
 msgctxt "#32098"
 msgid "Disable default user"
 msgstr "Standardbenutzer deaktivieren"
+
+#: /resources/lib/multisearch/filters.py
+msgctxt "#32099"
+msgid "Decade"
+msgstr "Dekade"
+
+#: /resources/lib/multisearch/window.py
+msgctxt "#32100"
+msgid "Any"
+msgstr "Alle"
+
+#: /resources/lib/multisearch/discover.py
+msgctxt "#32101"
+msgid "Discover movies"
+msgstr "Entdecke Filme"
+
+#: /resources/lib/multisearch/discover.py
+msgctxt "#32102"
+msgid "Discover TV shows"
+msgstr "Entdecke Serien"
+
+#: /resources/lib/multisearch/filters.py
+msgctxt "#32103"
+msgid "Other"
+msgstr "Andere"
+
+#: /resources/lib/multisearch/progress.py
+msgctxt "#32104"
+msgid "Searching \"{}\""
+msgstr "Suche nach \"{}\""
