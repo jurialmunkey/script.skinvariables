@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 # License: GPL v.3 https://www.gnu.org/copyleft/gpl.html
 import xbmc
+import xbmcvfs
 from xbmcgui import Dialog, INPUT_NUMERIC
 from jurialmunkey.ftools import cached_property
 from resources.lib.kodiutils import get_localized
-from resources.lib.shortcuts.futils import reload_shortcut_dir
-from resources.lib.skinusers.model import NewSkinUser
+from resources.lib.shortcuts.futils import ADDON_DATA, reload_shortcut_dir
+from resources.lib.skinusers.model import DefaultSkinUser, NewSkinUser
 
 
 class SkinUserAction:
@@ -77,11 +78,44 @@ class AddSkinUser:
             if Dialog().input(get_localized(32058), type=INPUT_NUMERIC) == code:
                 return str(code)
 
+    def get_node_folder(self, slug=''):
+        suffix = f'-{slug}' if slug else ''
+        return f'{ADDON_DATA}{self.store.skinid}{suffix}/'
+
+    def get_copy_source(self):
+        """Return the slug to copy from (empty for default user), or None for default settings"""
+        use_defaults = Dialog().yesno(
+            get_localized(32106), get_localized(32108),
+            nolabel=get_localized(32109), yeslabel=get_localized(32105))
+        if use_defaults:
+            return
+        default = DefaultSkinUser()
+        sources = [(default.name, '')] + [(user.name, user.slug) for user in self.store.users]
+        index = Dialog().select(get_localized(32106), [name for name, _ in sources])
+        return sources[index][1] if index >= 0 else None
+
+    def copy_nodes(self, source, slug):
+        target = self.get_node_folder(slug)
+        files = [i for i in xbmcvfs.listdir(source)[1] if i.endswith('.json') and not i.startswith('.')]
+        xbmcvfs.mkdirs(target)
+        failed = [i for i in files if not xbmcvfs.copy(f'{source}{i}', f'{target}{i}')]
+        if failed:
+            Dialog().ok(get_localized(32106), f'{get_localized(32107)}\n{", ".join(failed)}')
+
     def run(self):
         name = Dialog().input(get_localized(32054))
         if not name:
             return
         user = NewSkinUser(name, self.get_code())
+        source = self.get_copy_source()  # Ask before saving so the new user is not listed
+        if source is not None:
+            if not Dialog().yesno(
+                    get_localized(32106), get_localized(32110),
+                    nolabel=xbmc.getLocalizedString(222), yeslabel=get_localized(32111)):
+                return  # Nothing has been saved yet
+            self.copy_nodes(self.get_node_folder(source), user.slug)
+            copied = xbmcvfs.listdir(self.get_node_folder(user.slug))[1]
+            xbmc.log(f'[skinuser_copy] {self.get_node_folder(source)} -> {user.slug}: {copied}', xbmc.LOGINFO)
         self.store.meta.append(user.meta)
         self.store.save()
         reload_shortcut_dir()
