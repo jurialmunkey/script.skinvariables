@@ -580,3 +580,7 @@ msgstr ""
 msgctxt "#32111"
 msgid "Transfer"
 msgstr ""
+
+msgctxt "#32112"
+msgid "The user's widgets, menus and hubs will be deleted permanently."
+msgstr ""
