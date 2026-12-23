@@ -30,6 +30,8 @@ class Script(object):
             lambda **kwargs: importmodule('resources.lib.methods.controls', 'set_slider')(**kwargs),
         'run_sliderruler':
             lambda **kwargs: importmodule('resources.lib.sliderruler.monitor', 'run_sliderruler')(**kwargs),
+        'run_settingslider':
+            lambda **kwargs: importmodule('resources.lib.methods.settingslider', 'run_settingslider')(**kwargs),
         'run_executebuiltin':
             lambda **kwargs: importmodule('resources.lib.methods.builtins', 'run_executebuiltin')(**kwargs),
         'run_dialog':
@@ -42,6 +44,8 @@ class Script(object):
             lambda **kwargs: importmodule('resources.lib.methods.player', 'set_player_subtitle')(**kwargs),
         'set_player_audiostream':
             lambda **kwargs: importmodule('resources.lib.methods.player', 'set_player_audiostream')(**kwargs),
+        'set_player_viewmode':
+            lambda **kwargs: importmodule('resources.lib.methods.player', 'set_player_viewmode')(**kwargs),
         'set_editcontrol':
             lambda **kwargs: importmodule('resources.lib.methods.controls', 'set_editcontrol')(**kwargs),
         'set_dbid_tag':

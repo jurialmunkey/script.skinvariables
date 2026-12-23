@@ -50,6 +50,9 @@ class Plugin():
         'get_jsonrpc': {
             'module_name': 'resources.lib.lists.koditools.jsonrpc',
             'import_attr': 'ListGetJSONRPC'},
+        'get_player_viewmode': {
+            'module_name': 'resources.lib.lists.koditools.jsonrpc',
+            'import_attr': 'ListGetPlayerViewMode'},
         'get_encoded_string': {
             'module_name': 'resources.lib.lists.koditools.strings',
             'import_attr': 'ListGetEncodedString'},

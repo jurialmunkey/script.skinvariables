@@ -40,9 +40,21 @@ class SubtitleSetter(PlayerStreamSetter):
         return dict(super().get_params(), enable=True)
 
 
+class ViewModeSetter(PlayerStreamSetter):
+    """The index is Kodi's name for the view mode, for example stretch16x9"""
+    method = 'Player.SetViewMode'
+
+    def get_params(self):
+        return {'viewmode': self.index}
+
+
 def set_player_subtitle(set_player_subtitle, reload_property='UID', **kwargs):
     SubtitleSetter(set_player_subtitle, reload_property).run()
 
 
 def set_player_audiostream(set_player_audiostream, reload_property='UID', **kwargs):
     AudioStreamSetter(set_player_audiostream, reload_property).run()
+
+
+def set_player_viewmode(set_player_viewmode, reload_property='UID', **kwargs):
+    ViewModeSetter(set_player_viewmode, reload_property).run()

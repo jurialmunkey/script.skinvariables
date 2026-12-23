@@ -40,12 +40,29 @@ class JSONRPCProperties:
         return {'Label': self.method, **{f'Property({key})': value for key, value in self.result.items()}}
 
 
+class ViewModeProperties(JSONRPCProperties):
+    """The player's view mode with the zoom amount to two decimals, as Kodi shows it"""
+
+    def get_result(self):
+        result = super().get_result()
+        return {**result, 'zoom': f'{result["zoom"]:.2f}'}
+
+
 class ListGetJSONRPC(ScriptContainerDirectory):
     @clear_windowprops_decorator
     def get_directory(self, info, method, window_prop=None, window_id=None, run_script=None, **kwargs):
         result = JSONRPCProperties(method, kwargs, WindowProperties(window_prop, window_id))
         if not result.result:
             return
+        self.add_items([result.item])
+        self.run_item_script([result.script_values])
+        return result.result
+
+
+class ListGetPlayerViewMode(ScriptContainerDirectory):
+    @clear_windowprops_decorator
+    def get_directory(self, window_prop=None, window_id=None, **kwargs):
+        result = ViewModeProperties('Player.GetViewMode', {}, WindowProperties(window_prop, window_id))
         self.add_items([result.item])
         self.run_item_script([result.script_values])
         return result.result
