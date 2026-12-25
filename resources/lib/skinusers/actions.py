@@ -110,6 +110,19 @@ class AddSkinUser:
             if repeat == code:
                 return str(code)
 
+    def authenticate_source(self, slug):
+        """Ask for the pin code of the source user if it has one"""
+        user = next((i for i in self.store.users if i.slug == slug), None)
+        if not user or not user.code:
+            return True  # The default user has no pin code
+        code = Dialog().input(f'{user.name}: {get_localized(32057)}', type=INPUT_NUMERIC)
+        if not code:
+            return False  # Back or cancel
+        if str(user.code) == str(code):
+            return True
+        Dialog().ok(get_localized(32063), get_localized(32060))
+        return False
+
     def get_node_folder(self, slug=''):
         suffix = f'-{slug}' if slug else ''
         return f'{ADDON_DATA}{self.store.skinid}{suffix}/'
@@ -158,6 +171,8 @@ class AddSkinUser:
         if source is False:
             return  # List was closed, nothing has been saved yet
         if source is not None:
+            if not self.authenticate_source(source):
+                return
             if not Dialog().yesno(
                     get_localized(32106), get_localized(32110),
                     nolabel=xbmc.getLocalizedString(222), yeslabel=get_localized(32111)):
