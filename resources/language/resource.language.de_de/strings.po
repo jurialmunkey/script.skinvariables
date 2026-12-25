@@ -45,7 +45,7 @@ msgstr "Ansichtstyp wählen"
 #: /resources/lib/viewtypes.py
 msgctxt "#32005"
 msgid "Building default rules for"
-msgstr "Standardregeln werden erstellt für für"
+msgstr "Standardregeln werden erstellt für"
 
 #: /resources/lib/viewtypes.py
 msgctxt "#32006"
@@ -274,22 +274,22 @@ msgstr "Ohne Speichern werden die Änderungen verworfen."
 #: /resources/lib/shortcuts/template.py
 msgctxt "#32046"
 msgid "Generating globals"
-msgstr "Globale Werte werden generiert"
+msgstr "Globale Werte werden generiert …"
 
 #: /resources/lib/shortcuts/template.py
 msgctxt "#32047"
 msgid "Generating content"
-msgstr "Inhalt wird generiert"
+msgstr "Inhalt wird generiert …"
 
 #: /resources/lib/shortcuts/template.py
 msgctxt "#32048"
 msgid "Formatting content"
-msgstr "Inhalt wird formatiert"
+msgstr "Inhalt wird formatiert …"
 
 #: /resources/lib/shortcuts/template.py
 msgctxt "#32049"
 msgid "Creating XML"
-msgstr "XML wird erstellt"
+msgstr "XML wird erstellt …"
 
 #: /resources/lib/shortcuts/browser.py
 msgctxt "#32050"
@@ -309,7 +309,7 @@ msgstr "Ordner hinzufügen"
 #: /resources/lib/shortcuts/jsonrpc.py
 msgctxt "#32053"
 msgid "Building directory"
-msgstr "Erstelle Verzeichnis"
+msgstr "Verzeichnis wird erstellt"
 
 #: /resources/lib/lists/skinusers.py
 msgctxt "#32054"
@@ -324,7 +324,7 @@ msgstr "PIN-Code hinzufügen"
 #: /resources/lib/lists/skinusers.py
 msgctxt "#32056"
 msgid "Adding a pin-code lock will require users to enter the code before accessing the profile."
-msgstr "Bei aktiviertem PIN-Code müssen Nutzer den PIN-Code eingeben, um das Profil zu öffnen."
+msgstr "Bei aktiviertem PIN-Code müssen Benutzer den PIN-Code eingeben, um das Profil zu öffnen."
 
 #: /resources/lib/lists/skinusers.py
 msgctxt "#32057"
@@ -364,7 +364,7 @@ msgstr "Zugriff verweigert!"
 #: /resources/lib/lists/skinusers.py
 msgctxt "#32064"
 msgid "Delete user profile"
-msgstr "Benutzer löschen"
+msgstr "Benutzerprofil löschen"
 
 #: /resources/lib/lists/skinusers.py
 msgctxt "#32065"
@@ -374,7 +374,7 @@ msgstr "Dies löscht das Skin-Profil für {}."
 #: /resources/lib/lists/skinusers.py
 msgctxt "#32066"
 msgid "Rename user profile"
-msgstr "Benutzer umbenennen"
+msgstr "Benutzerprofil umbenennen"
 
 #: /resources/lib/shortcuts/method.py
 msgctxt "#32067"
@@ -466,7 +466,6 @@ msgctxt "#32084"
 msgid "[B][COLOR=red]WARNING[/COLOR][/B]: Adding this list will add {item_count} new items (skipping {skip_count} existing items previously added). This action cannot be undone."
 msgstr "[B][COLOR=red]ACHTUNG[/COLOR][/B]: Diese Liste wird {item_count} neue Einträge hinzufügen ({skip_count} bereits vorhandene werden übersprungen). Diese Aktion kann nicht rückgängig gemacht werden."
 
-
 #: /resources/lib/shortcuts/node.py
 msgctxt "#32085"
 msgid "No new items to add!"
@@ -505,12 +504,12 @@ msgstr "Verknüpfungen aktualisieren"
 #: /resources/lib/shortcuts/node.py
 msgctxt "#32092"
 msgid "Configure submenu"
-msgstr "Konfiguriere Untermenü"
+msgstr "Untermenü konfigurieren"
 
 #: /resources/lib/shortcuts/node.py
 msgctxt "#32093"
 msgid "Configure widgets"
-msgstr "Konfiguriere Widgets"
+msgstr "Widgets konfigurieren"
 
 #: /resources/lib/lists/filterdir.py
 msgctxt "#32094"
