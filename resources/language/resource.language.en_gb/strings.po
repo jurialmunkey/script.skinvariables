@@ -552,3 +552,35 @@ msgstr ""
 msgctxt "#32104"
 msgid "Searching \"{}\""
 msgstr ""
+
+msgctxt "#32105"
+msgid "Default settings"
+msgstr ""
+
+msgctxt "#32106"
+msgid "Copy setup from"
+msgstr ""
+
+msgctxt "#32107"
+msgid "Unable to copy:"
+msgstr ""
+
+msgctxt "#32108"
+msgid "Use the default settings or copy the setup of an existing user?"
+msgstr ""
+
+msgctxt "#32109"
+msgid "Copy from user"
+msgstr ""
+
+msgctxt "#32110"
+msgid "Only widgets, menus, and hubs are copied. View types and skin settings are not copied because all users share them. Color schemes are user-defined and match the skin defaults."
+msgstr ""
+
+msgctxt "#32111"
+msgid "Transfer"
+msgstr ""
+
+msgctxt "#32112"
+msgid "The user's widgets, menus and hubs will be deleted permanently."
+msgstr ""
