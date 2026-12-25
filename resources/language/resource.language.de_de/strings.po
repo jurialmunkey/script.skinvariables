@@ -25,12 +25,12 @@ msgstr "Konstruiere Variablen..."
 #: /resources/lib/script.py
 msgctxt "#32001"
 msgid "Skin Variables"
-msgstr "Skin - Variablen"
+msgstr "Skin-Variablen"
 
 #: /resources/lib/viewtypes.py
 msgctxt "#32002"
 msgid "Skin Viewtypes"
-msgstr "Skin - Ansichtstypen"
+msgstr "Skin-Ansichtstypen"
 
 #: /resources/lib/viewtypes.py
 msgctxt "#32003"
@@ -264,7 +264,7 @@ msgstr "[COLOR=red][B]ACHTUNG[/B][/COLOR]: Diese Aktion kann nicht rückgängig 
 #: /resources/lib/lists/filterdir.py
 msgctxt "#32044"
 msgid "Save changes"
-msgstr "Sichere Änderungen"
+msgstr "Änderungen speichern"
 
 #: /resources/lib/lists/filterdir.py
 msgctxt "#32045"
@@ -294,12 +294,12 @@ msgstr "Erstelle XML"
 #: /resources/lib/shortcuts/browser.py
 msgctxt "#32050"
 msgid "Add playlist"
-msgstr "Playliste hinzufügen"
+msgstr "Wiedergabeliste hinzufügen"
 
 #: /resources/lib/shortcuts/browser.py
 msgctxt "#32051"
 msgid "Add playlist as playable shortcut or a browseable directory?"
-msgstr "Als abspielbare Verknüpfung oder durchsuchbares Verzeichnis hinzufügen?"
+msgstr "Wiedergabeliste als abspielbare Verknüpfung oder durchsuchbares Verzeichnis hinzufügen?"
 
 #: /resources/lib/shortcuts/browser.py
 msgctxt "#32052"
@@ -324,7 +324,7 @@ msgstr "Zahlencode hinzufügen"
 #: /resources/lib/lists/skinusers.py
 msgctxt "#32056"
 msgid "Adding a pin-code lock will require users to enter the code before accessing the profile."
-msgstr "Bei aktiviertem Zahlencode müssen Nutzer den Code eingeben um das Profil zu öffnen."
+msgstr "Bei aktiviertem Zahlencode müssen Nutzer den PIN-Code eingeben, um das Profil zu öffnen."
 
 #: /resources/lib/lists/skinusers.py
 msgctxt "#32057"
@@ -344,7 +344,7 @@ msgstr "Falscher PIN-Code!"
 #: /resources/lib/lists/skinusers.py
 msgctxt "#32060"
 msgid "Incorrect pin code entered."
-msgstr "Eingegebener PIN ist falsch."
+msgstr "Eingegebener PIN-Code ist falsch."
 
 #: /resources/lib/lists/skinusers.py
 msgctxt "#32061"
@@ -409,7 +409,7 @@ msgstr "{filename} mit {content} überschreiben?"
 #: /resources/lib/shortcuts/method.py
 msgctxt "#32073"
 msgid "your {skin} menu files"
-msgstr "Deine {skin} Menüdateien"
+msgstr "Deine {skin}-Menüdateien"
 
 #: /resources/lib/shortcuts/method.py
 msgctxt "#32074"
@@ -464,12 +464,12 @@ msgstr "Liste hinzufügen"
 #: /resources/lib/shortcuts/node.py
 msgctxt "#32084"
 msgid "[B][COLOR=red]WARNING[/COLOR][/B]: Adding this list will add {item_count} new items (skipping {skip_count} existing items previously added). This action cannot be undone."
-msgstr "[B][COLOR=red]ACHTUNG[/COLOR][/B]: Diese Liste wird {item_count} neue Einträge (überspringt {skip_count} existierende) hinzufügen. Aktion kann nicht rückgängig gemacht werden."
+msgstr "[B][COLOR=red]ACHTUNG[/COLOR][/B]: Diese Liste wird {item_count} neue Einträge (überspringt {skip_count} existierende) hinzufügen. Diese Aktion kann nicht rückgängig gemacht werden."
 
 #: /resources/lib/shortcuts/node.py
 msgctxt "#32085"
 msgid "No new items to add!"
-msgstr "Keine Einträge zum hinzufügen!"
+msgstr "Keine Einträge zum Hinzufügen!"
 
 #: /resources/lib/shortcuts/node.py
 msgctxt "#32086"
@@ -484,7 +484,7 @@ msgstr "Lösche Liste"
 #: /resources/lib/shortcuts/node.py
 msgctxt "#32088"
 msgid "[B][COLOR=red]WARNING[/COLOR][/B]: Deleting this list will remove {item_count} existing items. This action cannot be undone."
-msgstr "[B][COLOR=red]ACHTUNG[/COLOR][/B]: Löschen dieser Liste wird {item_count} Einträge entfernen. Aktion kann nicht rückgängig gemacht werden."
+msgstr "[B][COLOR=red]ACHTUNG[/COLOR][/B]: Löschen dieser Liste wird {item_count} Einträge entfernen. Diese Aktion kann nicht rückgängig gemacht werden."
 
 #: /resources/lib/shortcuts/node.py
 msgctxt "#32089"
