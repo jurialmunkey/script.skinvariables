@@ -539,7 +539,7 @@ msgstr "Standardbenutzer deaktivieren"
 #: /resources/lib/multisearch/filters.py
 msgctxt "#32099"
 msgid "Decade"
-msgstr "Dekade"
+msgstr "Jahrzehnt"
 
 #: /resources/lib/multisearch/window.py
 msgctxt "#32100"
