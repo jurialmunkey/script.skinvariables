@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: XBMC-Addons\n"
 "Report-Msgid-Bugs-To: alanwww1@xbmc.org\n"
 "POT-Creation-Date: 2014-10-26 17:05+0000\n"
-"PO-Revision-Date: 2025-10-07 10:00+0200\n"
+"PO-Revision-Date: 2026-12-30 17:50+0100\n"
 "Language-Team: alKODIque\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -511,3 +511,33 @@ msgstr "Activer l'utilisateur par défaut"
 msgctxt "#32098"
 msgid "Disable default user"
 msgstr "Désactiver l'utilisateur par défaut"
+
+#: /resources/lib/multisearch/filters.py
+msgctxt "#32099"
+msgid "Decade"
+msgstr "Décennie"
+
+#: /resources/lib/multisearch/window.py
+msgctxt "#32100"
+msgid "Any"
+msgstr "Tout"
+
+#: /resources/lib/multisearch/discover.py
+msgctxt "#32101"
+msgid "Discover movies"
+msgstr "Découvrir des films"
+
+#: /resources/lib/multisearch/discover.py
+msgctxt "#32102"
+msgid "Discover TV shows"
+msgstr "Découvrir des séries"
+
+#: /resources/lib/multisearch/filters.py
+msgctxt "#32103"
+msgid "Other"
+msgstr "Autre"
+
+#: /resources/lib/multisearch/progress.py
+msgctxt "#32104"
+msgid "Searching \"{}\""
+msgstr "Recherche de « {} »"
