@@ -52,7 +52,7 @@ class MusicTrackPlayer:
     """Plays a position in the music playlist without leaving the current window, unlike PlayMedia"""
     playlistid = 0
 
-    def __init__(self, position):
+    def __init__(self, position=1):
         self.position = position
 
     @cached_property
@@ -60,7 +60,10 @@ class MusicTrackPlayer:
         return self.get_item()
 
     def get_item(self):
-        return {'playlistid': self.playlistid, 'position': try_int(self.position) - 1}
+        return {'playlistid': self.playlistid, 'position': self.get_index()}
+
+    def get_index(self):
+        return try_int(self.position) - 1
 
     def run(self):
         get_jsonrpc('Player.Open', {'item': self.item})
@@ -69,8 +72,8 @@ class MusicTrackPlayer:
 class MusicAlbumPlayer(MusicTrackPlayer):
     """Replaces the music playlist with an album first. Kodi shuffles the album as it is added when shuffle is on"""
 
-    def __init__(self, position, albumid):
-        super().__init__(position)
+    def __init__(self, albumid):
+        super().__init__()
         self.albumid = albumid
 
     def load(self):
@@ -82,27 +85,20 @@ class MusicAlbumPlayer(MusicTrackPlayer):
         super().run()
 
 
-class MusicAlbumTrackPlayer(MusicAlbumPlayer):
-    """Plays a position in the album of a song. Turns shuffle off until the track starts so that the position matches"""
+class MusicSongPlayer(MusicAlbumPlayer):
+    """Plays a song in its album. Finds the song in the loaded playlist so that the order and shuffle do not matter"""
 
-    def __init__(self, position, songid):
-        super().__init__(position, self.get_albumid(songid))
+    def __init__(self, songid):
+        self.songid = try_int(songid)
+        super().__init__(self.get_albumid())
 
-    @staticmethod
-    def get_albumid(songid):
-        params = {'songid': try_int(songid), 'properties': ['albumid']}
+    def get_albumid(self):
+        params = {'songid': self.songid, 'properties': ['albumid']}
         return get_jsonrpc('AudioLibrary.GetSongDetails', params)['result']['songdetails']['albumid']
 
-    @property
-    def is_shuffled(self):
-        return xbmc.getCondVisibility('Playlist.IsRandom')
-
-    def run(self):
-        if not self.is_shuffled:
-            return super().run()
-        xbmc.executebuiltin('PlayerControl(RandomOff)', True)
-        super().run()
-        xbmc.executebuiltin('PlayerControl(RandomOn)', True)
+    def get_index(self):
+        items = get_jsonrpc('Playlist.GetItems', {'playlistid': self.playlistid})['result']['items']
+        return [item.get('id') for item in items].index(self.songid)
 
 
 def set_player_subtitle(set_player_subtitle, reload_property='UID', **kwargs):
@@ -120,10 +116,10 @@ def set_player_viewmode(set_player_viewmode, reload_property='UID', **kwargs):
 def set_player_musictrack(set_player_musictrack, albumid=None, songid=None, **kwargs):
     """
     Plays a position, counted from one, in the music playlist
-    Use albumid to play an album instead, or songid to play a position in the album which has that song
+    Use albumid to play an album instead, or songid to play an album from that song
     """
     if songid:
-        return MusicAlbumTrackPlayer(set_player_musictrack, songid).run()
+        return MusicSongPlayer(songid).run()
     if albumid:
-        return MusicAlbumPlayer(set_player_musictrack, albumid).run()
+        return MusicAlbumPlayer(albumid).run()
     return MusicTrackPlayer(set_player_musictrack).run()
