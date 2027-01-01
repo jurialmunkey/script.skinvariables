@@ -46,6 +46,8 @@ class Script(object):
             lambda **kwargs: importmodule('resources.lib.methods.player', 'set_player_audiostream')(**kwargs),
         'set_player_viewmode':
             lambda **kwargs: importmodule('resources.lib.methods.player', 'set_player_viewmode')(**kwargs),
+        'set_player_musictrack':
+            lambda **kwargs: importmodule('resources.lib.methods.player', 'set_player_musictrack')(**kwargs),
         'set_editcontrol':
             lambda **kwargs: importmodule('resources.lib.methods.controls', 'set_editcontrol')(**kwargs),
         'set_dbid_tag':
